@@ -1,0 +1,298 @@
+// Thin WebGL2 layer: programs, render targets, bloom. Everything a piece
+// allocates goes through an Env, so leaving a piece frees all of it at once.
+
+export const FULLSCREEN = `#version 300 es
+void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(p,0.,1.); }`;
+
+export const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+`;
+
+export const COMMON = `
+float hash11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
+float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec2 hash22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
+vec3 hash32(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+vec3 toSRGB(vec3 c){ c=max(c,0.); return mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }
+vec3 dither(vec3 c,vec2 f){ return c+(hash12(f)+hash12(f+17.3)-1.)/255.; }
+`;
+
+const COMPLETION = 0x91B1;
+
+export class GL {
+  constructor(canvas) {
+    const gl = canvas.getContext('webgl2', {
+      alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance',
+    });
+    if (!gl) throw new Error('webgl2');
+    this.gl = gl;
+    this.canvas = canvas;
+    const full = gl.getExtension('EXT_color_buffer_float');
+    const half = gl.getExtension('EXT_color_buffer_half_float');
+    if (!full && !half) throw new Error('float targets');
+    this.has32 = !!full;
+    gl.getExtension('OES_texture_float_linear');
+    this.parallel = gl.getExtension('KHR_parallel_shader_compile');
+    this.vao = gl.createVertexArray();
+    gl.bindVertexArray(this.vao);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    const g = gl;
+    this.formats = {
+      rgba8: [g.RGBA8, g.RGBA, g.UNSIGNED_BYTE],
+      rgba16: [g.RGBA16F, g.RGBA, g.HALF_FLOAT],
+      rgba32: full ? [g.RGBA32F, g.RGBA, g.FLOAT] : [g.RGBA16F, g.RGBA, g.HALF_FLOAT],
+      data32: [g.RGBA32F, g.RGBA, g.FLOAT],
+      r8: [g.R8, g.RED, g.UNSIGNED_BYTE],
+    };
+  }
+  get renderer() {
+    const e = this.gl.getExtension('WEBGL_debug_renderer_info');
+    return e ? String(this.gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : '';
+  }
+}
+
+class Program {
+  constructor(env, vs, fs) {
+    const gl = this.gl = env.gl;
+    const make = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      return s;
+    };
+    this.src = [vs, fs];
+    this.v = make(gl.VERTEX_SHADER, vs);
+    this.f = make(gl.FRAGMENT_SHADER, fs);
+    this.p = gl.createProgram();
+    gl.attachShader(this.p, this.v); gl.attachShader(this.p, this.f);
+    gl.linkProgram(this.p);
+    this.u = null;
+  }
+  // Deliberately lazy: asking for link status early would stall the main thread.
+  finish() {
+    const gl = this.gl;
+    if (!gl.getProgramParameter(this.p, gl.LINK_STATUS) && !gl.isContextLost()) {
+      throw new Error('Shader: ' + (gl.getShaderInfoLog(this.v) || '') + (gl.getShaderInfoLog(this.f) || '') + (gl.getProgramInfoLog(this.p) || ''));
+    }
+    gl.deleteShader(this.v); gl.deleteShader(this.f);
+    this.u = {};
+    const n = gl.getProgramParameter(this.p, gl.ACTIVE_UNIFORMS) || 0;
+    let unit = 0;
+    for (let i = 0; i < n; i++) {
+      const a = gl.getActiveUniform(this.p, i);
+      const name = a.name.replace('[0]', '');
+      const u = { type: a.type, size: a.size, loc: gl.getUniformLocation(this.p, a.name) };
+      if (a.type === gl.SAMPLER_2D) u.unit = unit++;
+      this.u[name] = u;
+    }
+  }
+  use(vals) {
+    const gl = this.gl;
+    if (!this.u) this.finish();
+    gl.useProgram(this.p);
+    for (const k in vals) {
+      const u = this.u[k];
+      if (!u) continue;
+      const v = vals[k];
+      switch (u.type) {
+        case gl.FLOAT: u.size > 1 ? gl.uniform1fv(u.loc, v) : gl.uniform1f(u.loc, v); break;
+        case gl.FLOAT_VEC2: gl.uniform2fv(u.loc, v); break;
+        case gl.FLOAT_VEC3: gl.uniform3fv(u.loc, v); break;
+        case gl.FLOAT_VEC4: gl.uniform4fv(u.loc, v); break;
+        case gl.FLOAT_MAT3: gl.uniformMatrix3fv(u.loc, false, v); break;
+        case gl.FLOAT_MAT4: gl.uniformMatrix4fv(u.loc, false, v); break;
+        case gl.INT: case gl.BOOL: gl.uniform1i(u.loc, v); break;
+        case gl.SAMPLER_2D:
+          gl.activeTexture(gl.TEXTURE0 + u.unit);
+          gl.bindTexture(gl.TEXTURE_2D, v);
+          gl.uniform1i(u.loc, u.unit);
+      }
+    }
+    return this;
+  }
+}
+
+export class Env {
+  constructor(G, opts) {
+    this.G = G; this.gl = G.gl;
+    Object.assign(this, opts);
+    this.programs = []; this.textures = new Set(); this.fbos = new Set();
+  }
+  program(fs, vs = FULLSCREEN) {
+    const p = new Program(this, vs, fs);
+    this.programs.push(p);
+    return p;
+  }
+  async ready() {
+    const { gl, G } = this;
+    gl.flush();
+    if (G.parallel) {
+      const end = performance.now() + 15000;
+      while (performance.now() < end && !gl.isContextLost()
+        && this.programs.some((p) => !p.u && !gl.getProgramParameter(p.p, COMPLETION))) {
+        await new Promise((r) => setTimeout(r, 16));
+      }
+    }
+    for (const p of this.programs) if (!p.u) p.finish();
+  }
+  texture(w, h, fmt = 'rgba8', { filter = 'linear', wrap = 'clamp', data = null, mip = false } = {}) {
+    const gl = this.gl, [i, f, t] = this.G.formats[fmt];
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    if (mip) {
+      gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, i, w, h);
+      if (data) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, f, t, data);
+    } else gl.texImage2D(gl.TEXTURE_2D, 0, i, w, h, 0, f, t, data);
+    const m = filter === 'linear' ? gl.LINEAR : gl.NEAREST;
+    const wr = wrap === 'repeat' ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : m);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, m);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wr);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wr);
+    if (mip && data) gl.generateMipmap(gl.TEXTURE_2D);
+    this.textures.add(tex);
+    return tex;
+  }
+  update(tex, w, h, fmt, data) {
+    const gl = this.gl, [, f, t] = this.G.formats[fmt];
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, f, t, data);
+  }
+  // A framebuffer with one or more colour textures.
+  target(w, h, fmt = 'rgba16', opts = {}) {
+    const gl = this.gl;
+    const fmts = Array.isArray(fmt) ? fmt : [fmt];
+    const tex = fmts.map((f) => this.texture(w, h, f, opts));
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    tex.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+    gl.drawBuffers(tex.map((_, i) => gl.COLOR_ATTACHMENT0 + i));
+    gl.clearColor(0, 0, 0, 0); gl.viewport(0, 0, w, h); gl.clear(gl.COLOR_BUFFER_BIT);
+    this.fbos.add(fbo);
+    return { fbo, tex: tex[0], all: tex, w, h };
+  }
+  pair(w, h, fmt, opts) {
+    const o = { a: this.target(w, h, fmt, opts), b: this.target(w, h, fmt, opts), w, h };
+    o.swap = () => { const t = o.a; o.a = o.b; o.b = t; };
+    return o; // read a, write b, swap
+  }
+  free(...ts) {
+    for (const t of ts) {
+      if (!t) continue;
+      if (t.a) { this.free(t.a, t.b); continue; }
+      if (t.fbo) { this.gl.deleteFramebuffer(t.fbo); this.fbos.delete(t.fbo); t.all.forEach((x) => { this.gl.deleteTexture(x); this.textures.delete(x); }); continue; }
+      this.gl.deleteTexture(t); this.textures.delete(t);
+    }
+  }
+  bind(t) {
+    const gl = this.gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
+    t ? gl.viewport(0, 0, t.w, t.h) : gl.viewport(0, 0, this.G.canvas.width, this.G.canvas.height);
+  }
+  pass(prog, to, vals) {
+    this.bind(to);
+    prog.use(vals);
+    this.gl.drawArrays(this.gl.TRIANGLES, 0, 3);
+  }
+  blend(mode) {
+    const gl = this.gl;
+    if (!mode) return gl.disable(gl.BLEND);
+    gl.enable(gl.BLEND);
+    if (mode === 'add') gl.blendFunc(gl.ONE, gl.ONE);
+    else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // premultiplied
+  }
+  // Tileable value-noise fBm in all four channels, shared by several pieces.
+  noise(size = 256, base = 4, octaves = 5, seed = 1) {
+    const d = new Uint8Array(size * size * 4);
+    let s = seed * 9301 + 49297;
+    const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+    for (let c = 0; c < 4; c++) {
+      const f = new Float32Array(size * size);
+      let amp = 1, tot = 0;
+      for (let o = 0; o < octaves; o++) {
+        const n = base << o;
+        if (n > size) break;
+        const g = Float32Array.from({ length: n * n }, rnd);
+        for (let y = 0; y < size; y++) {
+          const fy = y / size * n, y0 = fy | 0, ty = fy - y0, sy = ty * ty * ty * (ty * (ty * 6 - 15) + 10), y1 = (y0 + 1) % n;
+          for (let x = 0; x < size; x++) {
+            const fx = x / size * n, x0 = fx | 0, tx = fx - x0, sx = tx * tx * tx * (tx * (tx * 6 - 15) + 10), x1 = (x0 + 1) % n;
+            const a = g[y0 * n + x0] * (1 - sx) + g[y0 * n + x1] * sx, b = g[y1 * n + x0] * (1 - sx) + g[y1 * n + x1] * sx;
+            f[y * size + x] += amp * (a * (1 - sy) + b * sy);
+          }
+        }
+        tot += amp; amp *= 0.5;
+      }
+      let lo = 1e9, hi = -1e9;
+      for (const v of f) { if (v < lo) lo = v; if (v > hi) hi = v; }
+      for (let i = 0; i < f.length; i++) d[i * 4 + c] = (f[i] - lo) / (hi - lo) * 255;
+    }
+    return this.texture(size, size, 'rgba8', { wrap: 'repeat', mip: true, data: d });
+  }
+  dispose() {
+    const gl = this.gl;
+    this.programs.forEach((p) => gl.deleteProgram(p.p));
+    this.textures.forEach((t) => gl.deleteTexture(t));
+    this.fbos.forEach((f) => gl.deleteFramebuffer(f));
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+}
+
+// Mip-chain bloom: progressive downsample, then tent upsample back up.
+export class Bloom {
+  constructor(env, levels = 6) {
+    this.env = env; this.levels = levels; this.chain = [];
+    this.down = env.program(HEAD + `uniform sampler2D uT; uniform vec2 uPx; uniform float uKnee; out vec4 o;
+      vec3 s(vec2 u){ vec3 c=min(texture(uT,u).rgb,vec3(60.)); if(uKnee>0.){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(uKnee*.5,uKnee*2.,l);} return c; }
+      void main(){ vec2 u=gl_FragCoord.xy*uPx*2.; vec2 d=uPx;
+        o=vec4((s(u)*4.+s(u+d)+s(u-d)+s(u+vec2(d.x,-d.y))+s(u+vec2(-d.x,d.y)))/8.,1.); }`);
+    this.up = env.program(HEAD + `uniform sampler2D uT; uniform vec2 uPx,uInv; uniform float uGain; out vec4 o;
+      void main(){ vec2 u=gl_FragCoord.xy*uInv; vec2 d=uPx; vec3 c=texture(uT,u).rgb*4.;
+        c+=2.*(texture(uT,u+vec2(d.x,0.)).rgb+texture(uT,u-vec2(d.x,0.)).rgb+texture(uT,u+vec2(0.,d.y)).rgb+texture(uT,u-vec2(0.,d.y)).rgb);
+        c+=texture(uT,u+d).rgb+texture(uT,u-d).rgb+texture(uT,u+vec2(d.x,-d.y)).rgb+texture(uT,u+vec2(-d.x,d.y)).rgb;
+        o=vec4(c/16.*uGain,1.); }`);
+  }
+  resize(w, h) {
+    this.env.free(...this.chain); this.chain = [];
+    for (let i = 0; i < this.levels; i++) {
+      w = Math.max(2, w >> 1); h = Math.max(2, h >> 1);
+      this.chain.push(this.env.target(w, h, 'rgba16'));
+      if (Math.min(w, h) < 8) break;
+    }
+  }
+  run(src, knee = 0, gain = 1) {
+    const { env, chain } = this;
+    let s = src;
+    chain.forEach((t, i) => { env.pass(this.down, t, { uT: s.tex, uPx: [0.5 / t.w, 0.5 / t.h], uKnee: i ? 0 : knee }); s = t; });
+    env.blend('add');
+    for (let i = chain.length - 1; i > 0; i--) {
+      const t = chain[i - 1];
+      env.pass(this.up, t, { uT: chain[i].tex, uPx: [1 / chain[i].w, 1 / chain[i].h], uInv: [1 / t.w, 1 / t.h], uGain: gain });
+    }
+    env.blend(null);
+    return chain[0].tex;
+  }
+}
+
+// Small vector kit (column-major mat3 as plain arrays).
+export const V = {
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  norm: (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+  // columns: right, up, forward
+  look: (from, to) => { const f = V.norm(V.sub(to, from)), r = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(r, f); return [...r, ...u, ...f]; },
+  // world point/dir through mat3
+  m3: (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]],
+  t3: (m) => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]],
+  mm3: (a, b) => { const o = []; for (let c = 0; c < 3; c++) o.push(...V.m3(a, b.slice(c * 3, c * 3 + 3))); return o; },
+  rot: (axis, a) => { const [x, y, z] = V.norm(axis), c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+    return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c]; },
+};
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+export const lerp = (a, b, t) => a + (b - a) * t;
+// Frame-rate independent smoothing factor.
+export const ease = (rate, dt) => 1 - Math.exp(-rate * dt);
