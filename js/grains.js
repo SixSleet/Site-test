@@ -128,20 +128,26 @@ export class Grains {
     this.col = null; this.spin = 0; this.burst = 0; this.kick = 9; this.pose = null; this.push = 0;
   }
   start() { this.env.pass(this.copy, this.s.a, { uP: this.initTex }); }
-  target(id) {
-    if (!this.targets[id]) {
-      const n = this.n, d = new Float32Array(n * n * 4);
+  // Fill in the next figure a slice at a time, so switching never drops a frame.
+  prepare(id, budget) {
+    if (this.targets[id]) return;
+    const n = this.n, job = (this.jobs ||= {})[id] ||= { d: new Float32Array(n * n * 4), i: 0 }, d = job.d;
+    {
       // upright details (rings) stay facing the viewer: tilt is undone for them
       const [tilt] = pose[id], back = V.t3(V.rot([1, 0, 0], tilt));
-      for (let i = 0; i < n * n; i++) { let s = shapes[id](); if (s[4]) s = [...V.m3(back, s), s[3]]; d.set(s.slice(0, 4), i * 4); }
-      this.targets[id] = this.env.texture(n, n, 'data32', { filter: 'nearest', data: d });
+      const end = Math.min(n * n, job.i + budget);
+      for (let i = job.i; i < end; i++) { let s = shapes[id](); if (s[4]) s = [...V.m3(back, s), s[3]]; d.set(s.slice(0, 4), i * 4); }
+      job.i = end; if (end < n * n) return;
+      this.targets[id] = this.env.texture(n, n, 'data32', { filter: 'nearest', data: d }); delete this.jobs[id];
     }
-    return this.targets[id];
   }
+  target(id) { this.prepare(id, 1e9); return this.targets[id]; }
   show(id) { if (id !== this.id) { this.id = id; this.kick = 0; this.target(id); } }
   resize() {}
   frame({ t, dt, w, h, input, css }) {
-    const { env } = this, p = this.pieces.find((x) => x.id === this.id), k = ease(4, dt);
+    const at = this.pieces.findIndex((x) => x.id === this.id);
+    for (let i = 1; i < 7; i++) { const q = this.pieces[(at + i) % 7].id; if (!this.targets[q]) { this.prepare(q, 2500); break; } }
+    const { env } = this, p = this.pieces[at], k = ease(4, dt);
     const want = { a: rgb(p.a), b: rgb(p.b), g: rgb(p.ground) };
     this.col = this.col || want;
     for (const c in want) this.col[c] = this.col[c].map((v, i) => lerp(v, want[c][i], k));

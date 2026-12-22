@@ -16,7 +16,7 @@ void main(){ ivec2 c=ivec2(gl_FragCoord.xy); vec4 P=texelFetch(uP,c,0),A=texelFe
   vec3 e=SZ/N; vec3 gr=vec3(cell(uG,p+vec3(e.x,0,0)).w-cell(uG,p-vec3(e.x,0,0)).w, cell(uG,p+vec3(0,e.y,0)).w-cell(uG,p-vec3(0,e.y,0)).w, cell(uG,p+vec3(0,0,e.z)).w-cell(uG,p-vec3(0,0,e.z)).w)*uRho;
   vec3 f=(avg-v)*2.1;
   f-=gr*(rho>1.?7.*min(rho-1.,3.):-5.*(1.-rho));                    // crowd: push out, thin: pull in
-  vec3 to=uAim-p; float d=length(to); f+=to/(d+1e-3)*(4.+min(d,60.)*.24);     // home over the roost
+  vec3 to=uAim-p; float d=length(to); f+=to/(d+1e-3)*(5.+min(d,60.)*.38);     // home over the roost
   f+=cross(normalize(vec3(.25,1.,.15)),to/(d+1.))*6.;                     // circling
   vec3 q=p*.075; float w=uT*.32;                                        // gusts, shared by neighbours
   f+=vec3(sin(q.y*2.1+w)+cos(q.z*1.7-w*1.3),1.15*(sin(q.z*1.9+w*1.1)+cos(q.x*2.3-w)),sin(q.x*1.6-w)+cos(q.y*2.4+w*.8))*6.;
@@ -96,10 +96,10 @@ export default class Flock {
     const { env } = this, gl = env.gl, P = this.s.a.all;
     env.bind(this.grid); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); env.blend('add');
     this.splat.use({ uP: P[0], uV: P[1] }); gl.drawArrays(gl.POINTS, 0, this.count); env.blend(null);
-    const aim = [15 * Math.sin(t * 0.21) + 7 * Math.sin(t * 0.47 + 1), 31 + 8 * Math.sin(t * 0.33), 16 * Math.cos(t * 0.26)];
+    const aim = [11 * Math.sin(t * 0.21) + 5 * Math.sin(t * 0.47 + 1), 31 + 8 * Math.sin(t * 0.33), 16 * Math.cos(t * 0.26)];
     if (ray?.narrow) aim[0] *= 0.4;
     const h = this.hawk;
-    env.pass(this.sim, this.s.b, { uP: P[0], uV: P[1], uG: this.grid.tex, uDt: dt, uT: t, uRho: 9000 / this.count, uAim: aim,
+    env.pass(this.sim, this.s.b, { uP: P[0], uV: P[1], uG: this.grid.tex, uDt: dt, uT: t, uRho: 5200 / this.count, uAim: aim,
       uRo: ray ? ray.o : [0, 0, 0], uRd: ray ? ray.d : [0, 0, 1], uFear: this.fear, uHawk: h ? h.p : [0, -99, 0], uHawkOn: h ? 1 : 0 });
     this.s.swap();
   }

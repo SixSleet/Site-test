@@ -135,13 +135,21 @@ const reload = () => load(current);
 
 let chain = Promise.resolve();
 function go() {
-  const id = location.hash.slice(1), p = pieces.find((x) => x.id === id);
-  chain = chain.then(() => open(p ? p.id : null));
+  // neighbours follow the address at once, so pressing next twice moves two
+  const i = pieces.findIndex((x) => x.id === location.hash.slice(1)), n = pieces.length;
+  if (i >= 0) {
+    const prev = pieces[(i + n - 1) % n], next = pieces[(i + 1) % n];
+    $('#prev').href = '#' + prev.id; $('#prev').setAttribute('aria-label', 'Previous: ' + prev.name);
+    $('#next').href = '#' + next.id; $('#next').setAttribute('aria-label', 'Next: ' + next.name);
+  }
+  // read the address when our turn comes, so quick taps skip straight to the last
+  chain = chain.then(() => open(pieces.find((x) => x.id === location.hash.slice(1))?.id ?? null)).catch((e) => console.error(e));
 }
 async function open(id) {
   if (id === current && piece) return;
   const p = pieces.find((x) => x.id === id);
   const from = piece;
+  $('#fail').hidden = true;
   if (p) { select(id); }
   if (from instanceof Grains && p) { from.burst = 1; await wait(260); }
   veil.classList.add('on'); await wait(420);
@@ -151,11 +159,7 @@ async function open(id) {
   document.body.classList.remove('quiet');
   document.title = p ? `${p.name} · Phenomena` : 'Phenomena';
   if (p) {
-    const i = pieces.indexOf(p), n = pieces.length;
     $('#name').textContent = p.name; $('#hint').textContent = p.hint; $('#note').textContent = p.note;
-    const prev = pieces[(i + n - 1) % n], next = pieces[(i + 1) % n];
-    $('#prev').href = '#' + prev.id; $('#prev').setAttribute('aria-label', 'Previous: ' + prev.name);
-    $('#next').href = '#' + next.id; $('#next').setAttribute('aria-label', 'Next: ' + next.name);
   } else { auto = true; select(selected, true); }
   root.classList.toggle('solid', !!p?.solid);
   if (await load(id)) sound.scene(id);

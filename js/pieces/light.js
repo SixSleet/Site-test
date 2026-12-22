@@ -54,7 +54,7 @@ export default class Light {
         vec2 h=vec2(.0022,0.); vec2 g=vec2(P(p+h)-P(p-h),P(p+h.yx)-P(p-h.yx))/.0044; float rel=clamp(1.-dot(g,dir)*.16,.35,1.9);
         vec3 alb=mix(vec3(.80,.77,.74),vec3(.66,.62,.60),texture(uNoise,p*.8).a); vec3 c=(gi*1.5+vec3(.0035,.0045,.009))*alb*rel;
         float w=walls(p); float m=smoothstep(e,-e,w); float rim=smoothstep(-.0045,0.,w); vec3 top=vec3(.010,.009,.013)+gi*.10*rim; c=mix(c,top,m);
-        float cov; vec3 l=lampAt(p,e,cov); c=mix(c,l*.55+.5,cov); vec4 k=texture(uPaint,u); float s=max(k.r,max(k.g,k.b)); c=mix(c,k.rgb*.55+s*.12,smoothstep(.05,.45,k.a)*min(1.,s));
+        float cov; vec3 l=lampAt(p,e,cov); c=mix(c,l*.55+.5,cov); vec4 k=texture(uPaint,u); float s=max(k.r,max(k.g,k.b)); c=mix(c,k.rgb*1.5+s*.5,smoothstep(.05,.45,k.a)*min(1.,s));
         o=vec4(c,1.); }`);
     this.final = env.program(HEAD + COMMON + `uniform sampler2D uT,uB; uniform vec2 uR; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy/uR; vec3 c=texture(uT,u).rgb+texture(uB,u).rgb*.018; o=vec4(dither(toSRGB(aces(c*.92)),gl_FragCoord.xy),1.); }`);
     this.bloom = new Bloom(env, 5);
@@ -91,7 +91,7 @@ export default class Light {
     if (input.down || tap) {
       const p = this.prev || [X, Y]; if (!this.prev) { this.hue += 0.17; sound.hit(input.x); }
       this.hue += Math.hypot(X - p[0], Y - p[1]) * 0.16;
-      const c = [0, 1, 2].map((i) => Math.pow(clamp(Math.abs(((this.hue + [0, 2 / 3, 1 / 3][i]) % 1) * 6 - 3) - 1, 0, 1), 1.6) * 7.5 + 0.35);
+      const c = [0, 1, 2].map((i) => Math.pow(clamp(Math.abs(((this.hue + [0, 2 / 3, 1 / 3][i]) % 1) * 6 - 3) - 1, 0, 1), 1.6) * 2.3 + 0.1);
       seg = [...p, X, Y]; col = [...c, 0.0085 + (tap && !input.down ? 0.006 : 0)]; this.prev = [X, Y];
     } else this.prev = null;
     sound.level = clamp(Math.hypot(input.dx, input.dy) * 20 * +input.down, 0, 1);

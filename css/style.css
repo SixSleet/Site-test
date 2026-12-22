@@ -75,3 +75,6 @@ h2 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1; font-weight: 900; font
 .solid #hint { margin-top: 0; padding: .55rem .8rem .1rem; }
 .solid #more { padding: 0 .8rem; }
 .solid .top > a, .solid .right { padding-inline: .8rem; }
+
+/* while a piece compiles, its title waits on the plain ground colour */
+#veil.on ~ #piece { color: var(--ink); text-shadow: none; }

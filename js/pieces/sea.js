@@ -69,7 +69,7 @@ export default class Sea {
         o=vec4(c,1.); }`, HEAD + `uniform sampler2D uD0,uD1; uniform vec2 uL,uG,uF; uniform vec3 uCam; uniform mat3 uView; uniform float uHor; out vec2 vP; out vec3 vW;
       void main(){ int gx=int(uG.x); float row=float(gl_InstanceID),i=float(gl_VertexID/2); float up=float(1-gl_VertexID%2); float v=1.-(row+1.-up)/uG.y; 
         // rows run horizon to foreground so nearer waves paint over farther ones
-        float y=uHor-.0006-(1.-v)*(uHor+1.2+2.6*pow(1.-v,5.)); float x=(i/uG.x*2.-1.)*1.25; vec3 d=uView*vec3(x*uF.x,y*uF.y,1.); float t=min(-uCam.y/min(d.y,-1e-5),9000.); vec2 p=uCam.xz+d.xz*t; vP=p;
+        float y=uHor-.0006-(1.-v)*(uHor+1.2+2.6*pow(1.-v,5.)); float x=(i/uG.x*2.-1.)*mix(max(1.35,.75+.62/uF.x),1.2,smoothstep(.0,.8,v)); vec3 d=uView*vec3(x*uF.x,y*uF.y,1.); float t=min(-uCam.y/min(d.y,-1e-5),9000.); vec2 p=uCam.xz+d.xz*t; vP=p;
         float D=length(p-uCam.xz); float cell=max(D*2.5*uF.x/uG.x,.05); float l0=max(0.,log2(cell/uL.x*float(textureSize(uD0,0).x))),l1=max(0.,log2(cell/uL.y*float(textureSize(uD1,0).x)));
         vec3 q=textureLod(uD0,p/uL.x,l0).xyz+textureLod(uD1,p/uL.y,l1).xyz*exp(-D*.006); q*=smoothstep(4200.,500.,D); vW=vec3(p.x+q.x,q.y,p.y+q.z);
         vec3 e=(vW-uCam)*uView; gl_Position=vec4(e.x/uF.x,e.y/uF.y,0.,e.z); if(e.z<.2)gl_Position=vec4(e.x/uF.x,-3.*.2,0.,.2); }`);
@@ -103,6 +103,7 @@ export default class Sea {
   resize(w, h) { this.env.free(this.hdr); this.hdr = this.env.target(w, h, 'rgba16'); }
   frame({ t, dt, w, h, input, sound }) {
     const { env, N } = this, gl = env.gl, asp = w / h, narrow = asp < 0.8;
+    if (!this.aimed) { this.aimed = true; if (narrow) this.yaw = 0.2; }
     if (input.down) { this.sunTo = clamp(this.sunTo + input.dy * 1.1, -0.36, 0.95); this.vy = lerp(this.vy, -input.dx * Math.max(asp, 0.7) * 1.1 / Math.max(dt, 0.004), 0.5); }
     else { this.vy = lerp(this.vy, 0, ease(2.5, dt)); if (!input.touched || input.idle > 25) this.sunTo += (0.075 + 0.075 * Math.sin(t * 0.07) - this.sunTo) * ease(0.2, dt); }
     this.yaw += clamp(this.vy, -3, 3) * dt; this.sun = lerp(this.sun, this.sunTo, ease(3.5, dt));

@@ -125,11 +125,11 @@ export default class Diamond {
     const la = 0.75 + 0.22 * Math.sin(t * 0.11), lamp = V.norm([-Math.cos(la) * 0.95, 0.92, -Math.sin(la) * 0.95]);
     const K = { uP: this.planes, uM: this.rot, uLamp: lamp, uFloor: -1.32, uT: t };
     env.bind(this.hit); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); env.blend('add');
-    const N = this.photons, pt = this.cs / 512 * 2.6, area = (1.32 * 2 / N) ** 2 / ((9 / this.cs) ** 2 * 0.45 * pt * pt);
+    const N = this.photons, pt = this.cs / 512 * [3.6, 2.8, 2.6][env.tier], area = (1.32 * 2 / N) ** 2 / ((9 / this.cs) ** 2 * 0.45 * pt * pt);
     this.photon.use({ ...K, uN: N, uSeed: (this.n++ % 64) * 1.37, uPt: pt, uGain: area * 2.6 * 4.6 }); gl.drawArrays(gl.POINTS, 0, N * N); env.blend(null);
-    env.pass(this.gather, this.acc.b, { uOld: this.acc.a.tex, uNew: this.hit.tex, uR: [this.cs, this.cs], uA: this.n < 3 ? 1 : clamp(0.1 + Math.hypot(...this.w) * 0.05 + (moving ? 0.1 : 0), 0, 0.5) }); this.acc.swap();
+    env.pass(this.gather, this.acc.b, { uOld: this.acc.a.tex, uNew: this.hit.tex, uR: [this.cs, this.cs], uA: this.n < 3 ? 1 : clamp([0.05, 0.08, 0.1][env.tier] + Math.hypot(...this.w) * 0.05 + (moving ? 0.1 : 0), 0, 0.5) }); this.acc.swap();
     env.pass(this.lit, this.floor, { ...K, uC: this.acc.a.tex, uR: [this.cs, this.cs] });
-    env.pass(this.shade, this.hdr, { ...K, uCaus: this.floor.tex, uNoise: this.noise, uR: [w, h], uCam: cam, uView: view, uF: narrow ? 0.27 : 0.3, uOff: narrow ? [0, 0.12] : [0.12 * Math.min(asp, 1.8), 0.06] });
+    env.pass(this.shade, this.hdr, { ...K, uCaus: this.floor.tex, uNoise: this.noise, uR: [w, h], uCam: cam, uView: view, uF: narrow ? 0.27 : 0.25, uOff: narrow ? [0, 0.12] : [0.12 * Math.min(asp, 1.8), 0.06] });
     env.pass(this.final, null, { uT: this.hdr.tex, uB: this.bloom.run(this.hdr), uR: [w, h] });
   }
 }
