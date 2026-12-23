@@ -43,8 +43,8 @@ export const pieces = [
     hint: 'Draw to leave food. The mould will find it.',
     note: 'Hundreds of thousands of cells follow the scent ahead of them and leave more behind. None of them can see the network, yet lanes that get used thicken into golden arteries and the rest starve. Real slime mould has reproduced the Tokyo rail network this way.',
     ground: '#0c1030', ink: '#ffe2b0' },
-  { id: 'diamond', cost: [0.45, 1.6], name: 'Diamond', line: 'White light in, rainbows out.',
-    hint: 'Drag to turn the stone, tap to recut it.',
-    note: 'One thin white beam enters the stone. At every facet some of it leaks out and the rest bounces on, and each colour bends by its own angle. The fans in the haze, the rainbows on the table and the fire inside the stone all come from following those paths.',
+  { id: 'diamond', cost: [0.45, 1.6], name: 'Diamond', line: 'Cut stones under studio lamps.',
+    hint: 'Drag to roll the stone, tap for the next one, scroll or pinch to move closer.',
+    note: 'Every pixel follows a ray into the stone, where it bounces from facet to facet and leaks out a little each time. Each colour bends by its own angle, and that is where the fire comes from. After the diamond come a sapphire, an emerald, a ruby and a yellow diamond, each with its own refraction and colour.',
     ground: '#07080f', ink: '#eceaff' },
 ];

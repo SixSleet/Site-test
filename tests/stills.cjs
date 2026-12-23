@@ -13,7 +13,7 @@ const server = http.createServer((q, r) => {
 const shots = {
   aurora: [6, 0.4, 'P.yaw = innerWidth > innerHeight ? 0.06 : 0'], earth: [2, 0.02, 'const { w, h } = __app.size; for (let i = 0; i < 588; i++) P.frame({ t: i / 30, dt: 1 / 30, w, h, input: __app.input, blind: true })'], galaxy: [2, 0.03, 'for (let i = 0; i < (innerWidth > innerHeight ? 18 : 60); i++) P.advance(0.1)'], cloud: [18, 0.02], smoke: [14, 0.033, 'for (let i = 0; i < (innerWidth < innerHeight ? 200 : 120); i++) P.simulate(1 / 30, null)'], gravity: [6, 0.03],
   flock: [40, 0.03], ink: [32, 0.1, 'P.kind = -1; P.pi = -1; P.fresh()'], light: [8, 0.04], sea: [8, 0.05],
-  growth: [3, 0.033, 'for (let i = 0; i < 30; i++) P.step(1, null)'], diamond: [18, 0.03],
+  growth: [3, 0.033, 'for (let i = 0; i < 30; i++) P.step(1, null)'], diamond: [30, 0.033],
 };
 (async () => {
   await new Promise((r) => server.listen(0, r));

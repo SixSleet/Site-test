@@ -27,7 +27,7 @@ python3 -m http.server 8000
 | Light | 2-D global illumination with radiance cascades, including bounced light |
 | Sea | Inverse FFT ocean, two patch sizes, foam where the surface folds |
 | Growth | Physarum agents, up to 1.5 million, on ground without edges, seen from a slow night flight |
-| Diamond | Ray-traced refraction and dispersion; photons from one thin beam are traced through the stone and drawn both in the haze and where they land |
+| Diamond | Rays traced through a solid defined by 57 cutting planes and a round girdle, with refraction, dispersion and absorption measured from real crystals; the light on the table is made of photons that came through the stone |
 
 The index shows a still of each piece from `stills/` until the live one behind the names is ready.
 
