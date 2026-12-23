@@ -11,7 +11,7 @@ const server = http.createServer((q, r) => {
   let f = path.join(root, p.slice(10)); if (f.endsWith('/')) f += 'index.html';
   fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(d); });
 });
-const ids = ['index', 'aurora', 'earth', 'galaxy', 'cloud', 'smoke', 'gravity', 'flock', 'ink', 'light', 'sea', 'growth', 'diamond'];
+const ids = ['index', 'aurora', 'earth', 'galaxy', 'cloud', 'smoke', 'gravity', 'flock', 'ink', 'light', 'sea', 'frost', 'diamond'];
 const devices = {
   desktop: { viewport: { width: 640, height: 360 } },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },

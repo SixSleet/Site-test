@@ -21,7 +21,7 @@ export const MULTI = (P) => HEAD + P + SUNT + `out vec4 o; void main(){ vec2 u=(
     for(int k=0;k<20;k++){ vec3 q=vec3(0.,r0,0.)+d*(float(k)+.5)*D; float r=length(q); medium(r-RG,R,M,X); vec3 st=exp(-X*D),sc=R+M,b=sunT(r,dot(q,S)/r)*sc*.0795775; L+=T*(b-b*st)/X; F+=T*(sc-sc*st)/X; T*=st; }
     if(tg>0.){ vec3 n=normalize(vec3(0.,r0,0.)+d*tg); float w=dot(n,S); L+=T*sunT(RG+.01,w)*max(w,0.)*.06*.31831; } }
   L/=64.; F/=64.; o=vec4(L/(1.-F),1.); }`;
-const VIEW = HEAD + phys() + SUNT + `uniform sampler2D uMs; uniform vec2 uN; uniform float uMu; out vec4 o; void main(){ vec2 u=(gl_FragCoord.xy-.5)/(uN-1.); float ca=1.-2.*u.x*u.x,sa=sqrt(max(0.,1.-ca*ca)),l=u.y*u.y*1.5707963; vec3 d=vec3(cos(l)*ca,sin(l),cos(l)*sa),S=vec3(sqrt(max(0.,1.-uMu*uMu)),uMu,0.),p=vec3(0.,RG+.06,0.);
+export const VIEW = HEAD + phys() + SUNT + `uniform sampler2D uMs; uniform vec2 uN; uniform float uMu; out vec4 o; void main(){ vec2 u=(gl_FragCoord.xy-.5)/(uN-1.); float ca=1.-2.*u.x*u.x,sa=sqrt(max(0.,1.-ca*ca)),l=u.y*u.y*1.5707963; vec3 d=vec3(cos(l)*ca,sin(l),cos(l)*sa),S=vec3(sqrt(max(0.,1.-uMu*uMu)),uMu,0.),p=vec3(0.,RG+.06,0.);
   float D=leave(p.y,d.y),nu=dot(d,S),last=0.,g=.78,M,fr=.0596831*(1.+nu*nu),fm=.1193662*((1.-g*g)*(1.+nu*nu))/((2.+g*g)*pow(1.+g*g-2.*g*nu,1.5)); vec3 L=vec3(0.),T=vec3(1.),R,X;
   for(int i=0;i<36;i++){ float k=(float(i)+1.)/36.,t1=D*k*k,dt=t1-last,t=last+dt*.5; last=t1; vec3 q=p+d*t; float r=length(q),ms=dot(q,S)/r; medium(r-RG,R,M,X); vec3 st=exp(-X*dt),ps=textureLod(uMs,(vec2(ms*.5+.5,clamp((r-RG)/(RT-RG),0.,1.))*31.+.5)/32.,0.).rgb,s=sunT(r,ms)*(R*fr+M*fm)+ps*(R+M); L+=T*(s-s*st)/X; T*=st; }
   o=vec4(L*20.+vec3(.00050,.0010,.0026),1.); }`;

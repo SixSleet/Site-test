@@ -91,7 +91,7 @@ class Program {
       const a = gl.getActiveUniform(this.p, i);
       const name = a.name.replace('[0]', '');
       const u = { type: a.type, size: a.size, loc: gl.getUniformLocation(this.p, a.name) };
-      if (a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_3D) u.unit = unit++;
+      if (a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_3D || a.type === gl.SAMPLER_CUBE) u.unit = unit++;
       this.u[name] = u;
     }
   }
@@ -114,6 +114,11 @@ class Program {
         case gl.SAMPLER_3D:
           gl.activeTexture(gl.TEXTURE0 + u.unit);
           gl.bindTexture(gl.TEXTURE_3D, v);
+          gl.uniform1i(u.loc, u.unit);
+          break;
+        case gl.SAMPLER_CUBE:
+          gl.activeTexture(gl.TEXTURE0 + u.unit);
+          gl.bindTexture(gl.TEXTURE_CUBE_MAP, v);
           gl.uniform1i(u.loc, u.unit);
           break;
         case gl.SAMPLER_2D:

@@ -1,6 +1,6 @@
 # Phenomena
 
-Twelve worlds, simulated live in the browser: northern lights over a mountain lake, the real Earth from orbit, colliding galaxies, a flight through clouds, veils of smoke, a black hole, a starling flock, paper marbling, light in a room, the open sea, a city grown by slime mould and a diamond splitting a beam of light. Everything is computed at run time, with no libraries, video or build step: just HTML, CSS, JavaScript modules and WebGL 2. Only Earth uses pictures: NASA satellite maps of the ground, the city lights, the terrain and one day of clouds.
+Twelve worlds, simulated live in the browser: northern lights over a mountain lake, the real Earth from orbit, colliding galaxies, a flight through clouds, veils of smoke, a black hole, a starling flock, paper marbling, light in a room, the open sea, a soap bubble freezing at sunrise and a diamond under studio lamps. Everything is computed at run time, with no libraries, video or build step: just HTML, CSS, JavaScript modules and WebGL 2. Two pieces read pictures: Earth uses NASA satellite maps of the ground, the city lights, the terrain and one day of clouds, and Frost uses maps of two ice crystals grown beforehand by the simulation in `tools/`.
 
 ## Publish
 
@@ -26,7 +26,7 @@ python3 -m http.server 8000
 | Ink | Exact area-preserving marbling with raised gold leaf, solved backwards from the list of drops, combs and whirlpools |
 | Light | 2-D global illumination with radiance cascades, including bounced light |
 | Sea | Inverse FFT ocean, two patch sizes, foam where the surface folds |
-| Growth | Physarum agents, up to 1.5 million, on ground without edges, seen from a slow night flight |
+| Frost | Interference in a film whose thickness is carried round a sphere by 24 vortices, ice crystals from a phase-field model that spread, meet and then shatter, and a scattering sunrise seen through a lens with real depth of field |
 | Diamond | Rays traced through a solid defined by 57 cutting planes and a round girdle, with refraction, dispersion and absorption measured from real crystals; the light on the table is made of photons that came through the stone |
 
 The index shows a still of each piece from `stills/` until the live one behind the names is ready.
@@ -42,6 +42,12 @@ node tests/smoke.cjs
 ```
 
 Opens every piece on a desktop and a phone profile, uses real input, and fails on console errors, GL errors, missing files or a blank canvas. Needs Playwright.
+
+The ice crystals of Frost take about 20 seconds each to grow again. This makes the first one; the second uses `1.85 0.045 0.025 0.010 0.9 10 12` and `frost/b`:
+
+```bash
+gcc -O3 -march=native -ffast-math -fopenmp tools/ice.c -lm -o /tmp/ice && /tmp/ice 2048 60000 1.65 0.045 0.02 0.010 0.9 10 11 /tmp/a.f32 0.26 && python3 tools/ice.py /tmp/a.f32 frost/a
+```
 
 After changing how a piece looks, redraw its still with `node tests/stills.cjs <id>`.
 

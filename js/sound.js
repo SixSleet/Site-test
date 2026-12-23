@@ -11,7 +11,7 @@ const SCENES = {
   ink: { drone: [130.8, 196], gain: 0.035, cut: 420, pluck: { every: 4, notes: [523, 587, 698, 784, 880], g: 0.03, kind: 'drop' }, hit: 'drop' },
   light: { drone: [146.8, 220, 277.2, 440], gain: 0.05, cut: 800, lift: 3200, pluck: { every: 2.6, notes: [587, 740, 880, 1109], g: 0.025, kind: 'glass' }, hit: 'glass' },
   sea: { noise: { f: 420, q: 0.3, g: 0.2, lfo: 0.09, lift: 0.4 }, noise2: { f: 2300, q: 0.4, g: 0.035, lfo: 0.14, lift: 0.09 }, drone: [55, 82.4], gain: 0.05, cut: 180 },
-  growth: { drone: [87.3, 130.8, 174.6], gain: 0.05, cut: 380, pluck: { every: 0.75, notes: [262, 294, 349, 392, 440, 523], g: 0.05, kind: 'wood' }, hit: 'wood' },
+  frost: { drone: [185, 277.2, 415.3], gain: 0.03, cut: 1100, pluck: { every: 0.8, notes: [1109, 1245, 1480, 1661, 1865, 2217], g: 0.018, kind: 'glass' }, hit: 'glass' },
   diamond: { drone: [207.7, 311.1, 415.3], gain: 0.028, cut: 1200, pluck: { every: 0.9, notes: [1245, 1397, 1661, 1865, 2489, 2794], g: 0.02, kind: 'glass' }, hit: 'glass' },
 };
 export class Sound {
