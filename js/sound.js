@@ -1,6 +1,11 @@
 // Everything audible is synthesised here; there are no samples.
 const SCENES = {
   index: { drone: [98, 147, 220], gain: 0.05, cut: 700, pluck: { every: 3.2, notes: [392, 440, 587, 659, 784], g: 0.035, kind: 'soft' } },
+  galaxy: { drone: [41.2, 61.7, 123.5, 185], gain: 0.11, cut: 520, noise: { f: 160, q: 0.5, g: 0.08, lfo: 0.05 }, pluck: { every: 1.7, notes: [740, 988, 1109, 1480], g: 0.016, kind: 'glass' }, hit: 'fall' },
+  cloud: { drone: [73.4, 110, 146.8, 220], gain: 0.06, cut: 460, noise: { f: 520, q: 0.35, g: 0.12, lfo: 0.08, lift: 0.3 }, hit: 'thunder' },
+  abyss: { drone: [55, 82.4, 138.6, 164.8], gain: 0.09, cut: 330, noise: { f: 180, q: 0.8, g: 0.12, lfo: 0.06, lift: 0.12 }, pluck: { every: 2.4, notes: [415, 494, 554, 659, 831], g: 0.03, kind: 'soft' }, hit: 'glass' },
+  infinity: { drone: [58.3, 87.3, 116.5, 174.6, 233], gain: 0.08, cut: 360, lift: 1500, pluck: { every: 1.3, notes: [466, 523, 698, 932, 1047], g: 0.022, kind: 'glass' }, hit: 'glass' },
+  smoke: { drone: [98, 146.8, 233], gain: 0.045, cut: 520, lift: 900, noise: { f: 700, q: 0.4, g: 0.03, lfo: 0.11, lift: 0.22 }, hit: 'soft' },
   gravity: { drone: [32.7, 49, 65.6, 98.4], gain: 0.2, cut: 210, noise: { f: 90, q: 0.6, g: 0.22, lfo: 0.06 }, hit: 'fall' },
   flock: { drone: [110, 164.8], gain: 0.028, cut: 500, noise: { f: 900, q: 0.5, g: 0.035, lfo: 0.13, lift: 0.22, flutter: 13 }, pluck: { every: 1.1, notes: [2600, 3100, 3500, 4200], g: 0.012, kind: 'chirp' } },
   ink: { drone: [130.8, 196], gain: 0.035, cut: 420, pluck: { every: 4, notes: [523, 587, 698, 784, 880], g: 0.03, kind: 'drop' }, hit: 'drop' },
@@ -61,8 +66,9 @@ export class Sound {
   voice(kind, f, g, pan) {
     const c = this.c, t = c.currentTime, a = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(); if (p.pan) p.pan.value = pan;
     a.connect(p); p.connect(this.out); p.connect(this.verb);
-    const V = { soft: [[1, 1], 0.06, 2.6], glass: [[1, 1, 2.76, 0.4, 5.4, 0.16], 0.003, 2.2], wood: [[1, 1, 3.9, 0.22], 0.004, 0.5], drop: [[1, 1], 0.004, 0.28], chirp: [[1, 1], 0.02, 0.12], fall: [[1, 1, 1.5, 0.5], 0.05, 3.2] }[kind], [parts, at, dec] = V;
+    const V = { soft: [[1, 1], 0.06, 2.6], glass: [[1, 1, 2.76, 0.4, 5.4, 0.16], 0.003, 2.2], wood: [[1, 1, 3.9, 0.22], 0.004, 0.5], drop: [[1, 1], 0.004, 0.28], chirp: [[1, 1], 0.02, 0.12], fall: [[1, 1, 1.5, 0.5], 0.05, 3.2], thunder: [[0.2, 1, 0.31, 0.8, 0.47, 0.5], 0.02, 3.5] }[kind], [parts, at, dec] = V;
     a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(g, t + at); a.gain.exponentialRampToValueAtTime(0.0001, t + at + dec);
+    if (kind === 'thunder') { const s = c.createBufferSource(), q = c.createBiquadFilter(), v = c.createGain(); s.buffer = this.nb; q.type = 'lowpass'; q.frequency.setValueAtTime(900, t); q.frequency.exponentialRampToValueAtTime(70, t + 3); v.gain.value = 9; s.connect(q).connect(v).connect(a); s.start(t, Math.random()); s.stop(t + 3.6); }
     for (let i = 0; i < parts.length; i += 2) { const o = c.createOscillator(), q = c.createGain(), F = f * parts[i]; q.gain.value = parts[i + 1]; o.frequency.setValueAtTime(F, t);
       if (kind === 'drop') { o.frequency.setValueAtTime(F * 0.6, t); o.frequency.exponentialRampToValueAtTime(F * 1.5, t + 0.12); } if (kind === 'chirp') o.frequency.exponentialRampToValueAtTime(F * 0.75, t + 0.1); if (kind === 'fall') o.frequency.exponentialRampToValueAtTime(F * 0.12, t + 3);
       o.connect(q).connect(a); o.start(t); o.stop(t + at + dec + 0.05); }

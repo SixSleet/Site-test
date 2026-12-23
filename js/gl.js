@@ -5,7 +5,7 @@ export const FULLSCREEN = `#version 300 es
 void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Position=vec4(p,0.,1.); }`;
 
 export const HEAD = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
 `;
 
 export const COMMON = `
@@ -82,7 +82,7 @@ class Program {
       const a = gl.getActiveUniform(this.p, i);
       const name = a.name.replace('[0]', '');
       const u = { type: a.type, size: a.size, loc: gl.getUniformLocation(this.p, a.name) };
-      if (a.type === gl.SAMPLER_2D) u.unit = unit++;
+      if (a.type === gl.SAMPLER_2D || a.type === gl.SAMPLER_3D) u.unit = unit++;
       this.u[name] = u;
     }
   }
@@ -102,6 +102,11 @@ class Program {
         case gl.FLOAT_MAT3: gl.uniformMatrix3fv(u.loc, false, v); break;
         case gl.FLOAT_MAT4: gl.uniformMatrix4fv(u.loc, false, v); break;
         case gl.INT: case gl.BOOL: gl.uniform1i(u.loc, v); break;
+        case gl.SAMPLER_3D:
+          gl.activeTexture(gl.TEXTURE0 + u.unit);
+          gl.bindTexture(gl.TEXTURE_3D, v);
+          gl.uniform1i(u.loc, u.unit);
+          break;
         case gl.SAMPLER_2D:
           gl.activeTexture(gl.TEXTURE0 + u.unit);
           gl.bindTexture(gl.TEXTURE_2D, v);
@@ -200,6 +205,24 @@ export class Env {
     gl.enable(gl.BLEND);
     if (mode === 'add') gl.blendFunc(gl.ONE, gl.ONE);
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); // premultiplied
+  }
+  // A tiling n^3 texture, drawn slice by slice. The shader gets uZ in 0..1.
+  volume(n, prog) {
+    const gl = this.gl, tex = gl.createTexture(), fbo = gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_3D, tex);
+    gl.texStorage3D(gl.TEXTURE_3D, Math.log2(n) + 1, gl.RGBA8, n, n, n);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, w, gl.REPEAT);
+    this.textures.add(tex);
+    for (let z = 0; z < n; z++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, z);
+      gl.viewport(0, 0, n, n); prog.use({ uZ: (z + 0.5) / n, uN: n }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.deleteFramebuffer(fbo);
+    gl.bindTexture(gl.TEXTURE_3D, tex); gl.generateMipmap(gl.TEXTURE_3D);
+    return tex;
   }
   // Tileable value-noise fBm in all four channels, shared by several pieces.
   noise(size = 256, base = 4, octaves = 5, seed = 1) {

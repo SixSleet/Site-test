@@ -11,7 +11,7 @@ const server = http.createServer((q, r) => {
   let f = path.join(root, p.slice(10)); if (f.endsWith('/')) f += 'index.html';
   fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(d); });
 });
-const ids = ['index', 'gravity', 'flock', 'ink', 'light', 'sea', 'growth', 'diamond'];
+const ids = ['index', 'galaxy', 'cloud', 'abyss', 'infinity', 'smoke', 'gravity', 'flock', 'ink', 'light', 'sea', 'growth', 'diamond'];
 const devices = {
   desktop: { viewport: { width: 640, height: 360 } },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
@@ -47,7 +47,7 @@ const devices = {
         await page.keyboard.press('Escape'); await on(''); await step(3);
         await page.goBack(); await on('diamond'); await step(1);
       } else {
-        await step(4);
+        await step(id === 'index' ? 70 : 4); // the index needs about two seconds to assemble
         if (d === 'phone') { await page.touchscreen.tap(W / 2, H * 0.4); await step(2); }
         else { await page.mouse.move(W * 0.6, H * 0.3); await page.mouse.down(); for (let i = 1; i < 5; i++) { await page.mouse.move(W * (0.6 + i * 0.05), H * (0.3 + i * 0.05)); await step(1); } await page.mouse.up(); await page.mouse.wheel(0, -200); await step(3); }
       }

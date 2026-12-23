@@ -30,14 +30,14 @@ function firstTier() {
 // Watches real frame times. Lowers resolution first, then detail; notices when
 // the display itself is capped (battery saver) and stops fighting it.
 const gov = {
-  tier: 1, scale: 1, sum: 0, n: 0, warm: 0, fails: 0, before: 0, locked: false, since: 0,
-  reset(keep) { this.sum = this.n = this.fails = this.before = this.since = 0; this.warm = 45; this.locked = false; if (!keep) this.scale = 1; },
+  tier: 1, scale: 1, sum: 0, n: 0, warm: 0, fails: 0, before: 0, locked: false, since: 0, worst: 0,
+  reset(keep) { this.sum = this.n = this.worst = this.fails = this.before = this.since = 0; this.warm = 45; this.locked = false; if (!keep) this.scale = 1; },
   tick(ms) {
-    if (params.has('q') || this.locked || document.hidden || ms > 250) return;
-    if (this.warm > 0) { this.warm--; return; }
-    this.sum += ms; this.n++; this.since += ms;
-    if (this.n < 40) return;
-    const avg = this.sum / this.n; this.sum = this.n = 0;
+    if (params.has('q') || this.locked || document.hidden || ms > 900) return;
+    if (this.warm > 0) { this.warm -= Math.max(1, ms / 20); return; } // counted in frames, or in time when frames are slow
+    this.sum += ms; this.n++; this.since += ms; this.worst = Math.max(this.worst, ms);
+    if (this.n < 40 && !(this.n > 5 && this.sum - this.worst > 900)) return;
+    const avg = (this.sum - this.worst) / (this.n - 1); this.sum = this.n = this.worst = 0; // one hitch does not count
     if (avg > 21.5) {
       if (this.before && avg > this.before * 0.92) {
         if (++this.fails >= 2) {
@@ -46,7 +46,7 @@ const gov = {
         }
       }
       this.before = avg; this.since = 0;
-      if (this.scale > 0.45) { this.scale = Math.max(0.45, this.scale * clamp(Math.sqrt(16.6 / avg), 0.7, 0.92)); this.warm = 10; resize(); }
+      if (this.scale > 0.45) { this.scale = Math.max(0.45, this.scale * clamp(Math.sqrt(16.6 / avg), avg > 45 ? 0.5 : 0.7, 0.92)); this.warm = 10; resize(); }
       else if (this.tier > 0) { this.tier--; sessionStorage.setItem('tier', this.tier); reload(); }
       else this.locked = true;
     } else if (avg < 17.4 && this.scale < 1 && this.since > 9000 && !this.raised) {
@@ -134,14 +134,17 @@ async function load(id) {
 const reload = () => load(current);
 
 let chain = Promise.resolve();
-function go() {
-  // neighbours follow the address at once, so pressing next twice moves two
+// neighbours follow the address at once, so pressing next twice moves two
+function neighbours() {
   const i = pieces.findIndex((x) => x.id === location.hash.slice(1)), n = pieces.length;
   if (i >= 0) {
     const prev = pieces[(i + n - 1) % n], next = pieces[(i + 1) % n];
     $('#prev').href = '#' + prev.id; $('#prev').setAttribute('aria-label', 'Previous: ' + prev.name);
     $('#next').href = '#' + next.id; $('#next').setAttribute('aria-label', 'Next: ' + next.name);
   }
+}
+function go() {
+  neighbours();
   // read the address when our turn comes, so quick taps skip straight to the last
   chain = chain.then(() => open(pieces.find((x) => x.id === location.hash.slice(1))?.id ?? null)).catch((e) => console.error(e));
 }
@@ -197,6 +200,8 @@ function wire() {
     li.append(a); list.append(li);
   }
   addEventListener('hashchange', go);
+  // hashchange arrives late, so quick presses must not wait for it
+  for (const b of [$('#prev'), $('#next')]) b.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); location.hash = b.hash; neighbours(); });
   addEventListener('resize', () => { clearTimeout(wire.r); wire.r = setTimeout(resize, 120); });
   $('#pause').onclick = togglePause; $('#save').onclick = save;
   document.querySelectorAll('.sound').forEach((b) => { b.onclick = toggleSound; });

@@ -8,6 +8,35 @@ const G = () => Math.sqrt(-2 * Math.log(R() + 1e-9)) * Math.cos(TAU * R());
 
 // Each generator returns [x, y, z, tone] with the figure inside a unit-ish sphere.
 const shapes = {
+  galaxy() {
+    const small = R() < 0.3, s = small ? 0.42 : 0.92, core = R() < 0.22, r = core ? 0.16 * Math.pow(R(), 1.4) : 0.1 + 0.9 * Math.pow(R(), 0.75);
+    const a = core ? R() * TAU : (R() < 0.5 ? 0 : Math.PI) + 2.5 * Math.log(r / 0.08) + G() * 0.24, y = G() * (core ? 0.05 : 0.014);
+    const p = [r * Math.cos(a) * s, y * s, r * Math.sin(a) * s];
+    return small ? [...V.add(V.m3(V.rot([1, 0, 0.6], 1.1), p), [0.72, 0.5, -0.3]), core ? 1 : 0.35 * R()] : [p[0] - 0.2, p[1] - 0.12, p[2], core ? 1 : 0.35 * R()];
+  },
+  cloud: (() => {
+    const B = Array.from({ length: 34 }, () => { const x = (R() * 2 - 1) * 0.92, k = 1 - x * x * 0.8; return [x, -0.32 + R() * 0.72 * k * k, (R() - 0.5) * 0.7 * k, 0.15 + 0.2 * R() * k]; });
+    return () => { for (let q = 0; ; q++) { const b = B[(R() * B.length) | 0], z = 2 * R() - 1, a = R() * TAU, s = Math.sqrt(1 - z * z), n = [s * Math.cos(a), z, s * Math.sin(a)], r = b[3] * (1 + 0.05 * Math.sin(n[0] * 21) * Math.sin(n[1] * 19) + G() * 0.012), p = [b[0] + n[0] * r, Math.max(-0.42, b[1] + n[1] * r), b[2] + n[2] * r];
+      if (q > 12 || !B.some((c) => c !== b && Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < c[3] * 0.93)) return [...p, Math.max(0, Math.min(1, 0.5 + n[1] * 0.55 - n[0] * 0.3))]; } };
+  })(),
+  abyss() {
+    const u = R(), a = R() * TAU;
+    if (u < 0.5) { const q = Math.sqrt(R()), th = q * 1.8, sc = q > 0.85 ? 0.03 * Math.cos(a * 16) : 0, r = 0.56 * (Math.sin(Math.min(th, 1.65)) + sc); return [r * Math.cos(a), 0.36 + 0.5 * Math.cos(th) - sc, r * Math.sin(a), Math.abs(((a / TAU * 16) % 1) - 0.5) < 0.09 || q > 0.96 ? 1 : 0.05]; }
+    const s = Math.pow(R(), 0.8);
+    if (u < 0.72) { const k = ((R() * 5) | 0) / 5 * TAU, w = (1 - s * 0.8) * 0.08; return [0.15 * Math.cos(k) + 0.13 * s * Math.sin(s * 6 + k) + G() * w, 0.3 - s * 0.95, 0.15 * Math.sin(k) + 0.13 * s * Math.cos(s * 5 + k) + G() * w, 0.75]; }
+    const k = ((R() * 26) | 0) / 26 * TAU, L = 0.8 + 0.5 * Math.abs(Math.sin(k * 7)); return [0.54 * Math.cos(k) * (1 - s * 0.35) + 0.12 * s * Math.sin(s * 7 + k * 2), 0.26 - s * L, 0.54 * Math.sin(k) * (1 - s * 0.35) + 0.12 * s * Math.cos(s * 6 + k), 0.12];
+  },
+  infinity: (() => { // spheres on spheres on spheres
+    const B = [[0, 0, 0, 0.42, 0]], ax = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+    for (let i = 0; i < B.length && B.length < 900; i++) { const b = B[i]; if (b[4] > 2) continue; for (const d of ax) { if (b[5] && V.dot(d, b[5]) < -0.5) continue; const r = b[3] * 0.44; B.push([b[0] + d[0] * (b[3] + r), b[1] + d[1] * (b[3] + r), b[2] + d[2] * (b[3] + r), r, b[4] + 1, d]); } }
+    const per = [0.24, 0.27, 0.27, 0.22], by = [0, 1, 2, 3].map((l) => B.filter((b) => b[4] === l));
+    return () => { let q = R(), l = 0; while (l < 3 && q > per[l]) q -= per[l++]; const b = by[l][(R() * by[l].length) | 0], z = 2 * R() - 1, a = R() * TAU, s = Math.sqrt(1 - z * z); return [b[0] + b[3] * s * Math.cos(a), b[1] + b[3] * z, b[2] + b[3] * s * Math.sin(a), l === 1 || l === 3 ? 0.95 : 0.03]; };
+  })(),
+  smoke() { // a rolled-up plume
+    const u = R(), a = R() * TAU;
+    if (u < 0.62) { const k = ((R() * 5) | 0), t = Math.sqrt(R()) * 2.2 * TAU, r = 0.27 * (1 - t / 15.5), R0 = 0.42 + 0.05 * Math.sin(a * 5 + k), q = [R0 + r * Math.cos(t) + G() * 0.008, 0.34 + r * 1.05 * Math.sin(t) + 0.045 * Math.sin(a * 4)]; return [q[0] * Math.cos(a), q[1], q[0] * Math.sin(a), Math.min(1, t / 12)]; }
+    const s = R(), r = (0.09 + 0.14 * Math.pow(s, 3) + 0.2 * Math.pow(1 - s, 5)) * (0.75 + 0.3 * Math.abs(Math.sin(a * 2.5 + s * 9))); return [r * Math.cos(a) + 0.05 * Math.sin(s * 8), -0.95 + s * 1.2, r * Math.sin(a), 0.3 + 0.5 * R()];
+  },
   gravity() {
     const u = R();
     if (u < 0.62) { const r = 0.42 + 0.72 * Math.pow(R(), 1.5), a = R() * TAU; return [r * Math.cos(a), 0.012 * G(), r * Math.sin(a), 1.25 - r]; }
@@ -80,6 +109,7 @@ const shapes = {
 };
 // Tilt towards the viewer, spin speed, scale.
 const pose = {
+  galaxy: [0.75, 0.2, 0.95], cloud: [0.12, 0.12, 0.98], abyss: [0.22, 0.22, 0.95], infinity: [0.42, 0.22, 0.9], smoke: [0.28, 0.25, 0.98],
   gravity: [0.2, 0.35, 0.98], flock: [0.1, 0.16, 0.9], ink: [0.35, 0.1, 0.95], light: [0.62, 0.22, 0.95],
   sea: [0.42, 0.1, 0.92], growth: [0.25, 0.14, 0.86], diamond: [0.3, 0.3, 0.98],
 };
@@ -146,7 +176,8 @@ export class Grains {
   resize() {}
   frame({ t, dt, w, h, input, css }) {
     const at = this.pieces.findIndex((x) => x.id === this.id);
-    for (let i = 1; i < 7; i++) { const q = this.pieces[(at + i) % 7].id; if (!this.targets[q]) { this.prepare(q, 2500); break; } }
+    const count = this.pieces.length;
+    for (let i = 1; i < count; i++) { const q = this.pieces[(at + i) % count].id; if (!this.targets[q]) { this.prepare(q, 2500); break; } }
     const { env } = this, p = this.pieces[at], k = ease(4, dt);
     const want = { a: rgb(p.a), b: rgb(p.b), g: rgb(p.ground) };
     this.col = this.col || want;
@@ -154,7 +185,7 @@ export class Grains {
     const P = pose[this.id]; this.pose = (this.pose || [...P]).map((v, i) => lerp(v, P[i], ease(2.5, dt)));
     this.kick += dt; this.spin = this.id === 'gravity' ? lerp(this.spin, Math.round(this.spin / TAU) * TAU, ease(2, dt)) : this.spin + this.pose[1] * dt;
     // rocking keeps flat figures readable; full spin only where the form allows it
-    const flat = ['ink', 'flock', 'sea', 'growth'].includes(this.id);
+    const flat = ['ink', 'flock', 'sea', 'growth', 'cloud'].includes(this.id);
     this.flat = lerp(this.flat ?? +flat, +flat, ease(2, dt));
     let sp = Math.atan2(Math.sin(this.spin), Math.cos(this.spin)); sp = lerp(sp, Math.sin(t * 0.35) * 0.45, this.flat);
     if (flat && this.flat > 0.98) this.spin = sp;

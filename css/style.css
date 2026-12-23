@@ -1,8 +1,8 @@
 @font-face { font-family: Anybody; src: url(../fonts/anybody.woff2) format("woff2"); font-weight: 100 900; font-stretch: 50% 150%; font-display: swap; }
-@property --ground { syntax: "<color>"; inherits: true; initial-value: #3a0d18; }
-@property --ink { syntax: "<color>"; inherits: true; initial-value: #ffd9bd; }
+@property --ground { syntax: "<color>"; inherits: true; initial-value: #17164a; }
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #dfe0ff; }
 
-:root { --ground: #3a0d18; --ink: #ffd9bd; --pad: clamp(1.1rem, 2.6vw, 2.5rem); transition: --ground .9s, --ink .6s; }
+:root { --ground: #17164a; --ink: #dfe0ff; --pad: clamp(1.1rem, 2.6vw, 2.5rem); transition: --ground .9s, --ink .6s; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ground); color: var(--ink); }
@@ -23,7 +23,7 @@ a, button { color: inherit; font: inherit; font-stretch: inherit; text-decoratio
 h1 { font-size: 1.15rem; font-weight: 800; font-stretch: 140%; letter-spacing: -.01em; }
 #index header p { max-width: 44ch; }
 #index nav { align-self: center; }
-#list { list-style: none; padding: 0; font-size: min(10.8vh, 7.4vw); line-height: .92; margin-left: -.04em; width: max-content; }
+#list { list-style: none; padding: 0; font-size: min(6.7vh, 6.2vw); line-height: .92; margin-left: -.04em; width: max-content; }
 #list a { display: block; font-weight: 420; font-stretch: 50%; letter-spacing: -.02em; opacity: .72;
   transition: font-stretch .7s cubic-bezier(.2, .9, .2, 1), font-weight .7s cubic-bezier(.2, .9, .2, 1), opacity .3s; }
 #list a.on { font-weight: 900; font-stretch: 150%; opacity: 1; }
@@ -57,13 +57,13 @@ h2 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1; font-weight: 900; font
   #index header { flex-direction: column; gap: .3rem; }
   #index header p { font-size: .9rem; max-width: 34ch; }
   #index nav { align-self: end; margin-bottom: 1rem; }
-  #list { font-size: min(7.2vh, 15vw); line-height: 1; }
+  #list { font-size: min(4.35vh, 11vw); line-height: 1; }
   #list a.on { font-stretch: 130%; }
   #line { font-size: 1rem; }
   .foot { flex-wrap: nowrap; }
 }
 @media (max-width: 700px) { #hint { font-size: .92rem; } .right { font-size: .92rem; } }
-@media (max-height: 480px) { #index header p { display: none; } #list { font-size: 11vh; } h2 { font-size: 1.8rem; } #about { max-height: 45vh; overflow: auto; } }
+@media (max-height: 480px) { #index header p { display: none; } #list { font-size: 6.2vh; } h2 { font-size: 1.8rem; } #about { max-height: 45vh; overflow: auto; } }
 @media (prefers-reduced-motion: reduce) { *, :root { transition-duration: .01s !important; } }
 
 /* Busy, pale pieces: captions sit on slips of their own paper. */
