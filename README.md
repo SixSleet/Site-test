@@ -25,7 +25,7 @@ python3 -m http.server 8000
 | Flock | Up to 40,000 birds, coupled through a 32³ grid that is rebuilt every frame |
 | Ink | Exact area-preserving marbling with raised gold leaf, solved backwards from the list of drops, combs and whirlpools |
 | Light | 2-D global illumination with radiance cascades, including bounced light |
-| Sea | Inverse FFT ocean, two patch sizes, foam where the surface folds |
+| Sea | Inverse FFT ocean in three patch sizes, with roughness taken from the waves too small to draw, foam where the surface folds, ray-marched clouds under a scattering sky, and a three-masted ship that floats on the same waves and mirrors in them |
 | Frost | Interference in a film whose thickness is carried round a sphere by 24 vortices, ice crystals from a phase-field model that spread, meet and then shatter, and a scattering sunrise seen through a lens with real depth of field |
 | Diamond | Rays traced through a solid defined by 57 cutting planes and a round girdle, with refraction, dispersion and absorption measured from real crystals; the light on the table is made of photons that came through the stone |
 
