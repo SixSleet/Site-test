@@ -52,6 +52,7 @@ export class GL {
       rgba32: full ? [g.RGBA32F, g.RGBA, g.FLOAT] : [g.RGBA16F, g.RGBA, g.HALF_FLOAT],
       data32: [g.RGBA32F, g.RGBA, g.FLOAT],
       r8: [g.R8, g.RED, g.UNSIGNED_BYTE],
+      srgb8: [g.SRGB8_ALPHA8, g.RGBA, g.UNSIGNED_BYTE],
     };
   }
   get renderer() {
@@ -129,7 +130,7 @@ export class Env {
   constructor(G, opts) {
     this.G = G; this.gl = G.gl;
     Object.assign(this, opts);
-    this.programs = []; this.textures = new Set(); this.fbos = new Set();
+    this.programs = []; this.textures = new Set(); this.fbos = new Set(); this.last = [];
   }
   program(fs, vs = FULLSCREEN) {
     const p = new Program(this, vs, fs);
@@ -260,8 +261,11 @@ export class Env {
     }
     return this.texture(size, size, 'rgba8', { wrap: 'repeat', mip: true, data: d });
   }
+  // something else to clear up when the piece goes
+  own(fn) { this.last.push(fn); }
   dispose() {
     const gl = this.gl;
+    this.last.forEach((f) => f());
     this.programs.forEach((p) => gl.deleteProgram(p.p));
     this.textures.forEach((t) => gl.deleteTexture(t));
     this.fbos.forEach((f) => gl.deleteFramebuffer(f));

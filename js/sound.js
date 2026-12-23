@@ -4,7 +4,7 @@ const SCENES = {
   galaxy: { drone: [41.2, 61.7, 123.5, 185], gain: 0.11, cut: 520, noise: { f: 160, q: 0.5, g: 0.08, lfo: 0.05 }, pluck: { every: 1.7, notes: [740, 988, 1109, 1480], g: 0.016, kind: 'glass' }, hit: 'fall' },
   cloud: { drone: [73.4, 110, 146.8, 220], gain: 0.06, cut: 460, noise: { f: 520, q: 0.35, g: 0.12, lfo: 0.08, lift: 0.3 }, hit: 'thunder' },
   aurora: { drone: [73.4, 110, 164.8, 220, 277.2], gain: 0.07, cut: 380, lift: 1400, noise: { f: 420, q: 0.5, g: 0.035, lfo: 0.05, lift: 0.08 }, pluck: { every: 2.1, notes: [554, 659, 740, 880, 1109], g: 0.022, kind: 'glass' }, hit: 'glass' },
-  planet: { drone: [55, 82.4, 110, 164.8, 220], gain: 0.08, cut: 420, noise: { f: 240, q: 0.4, g: 0.05, lfo: 0.04 }, pluck: { every: 2.6, notes: [440, 554, 659, 831, 988], g: 0.018, kind: 'glass' }, hit: 'thunder' },
+  earth: { drone: [55, 82.4, 110, 164.8, 220], gain: 0.08, cut: 420, noise: { f: 240, q: 0.4, g: 0.05, lfo: 0.04 }, pluck: { every: 2.6, notes: [440, 554, 659, 831, 988], g: 0.018, kind: 'glass' }, hit: 'soft' },
   smoke: { drone: [98, 146.8, 233], gain: 0.045, cut: 520, lift: 900, noise: { f: 700, q: 0.4, g: 0.03, lfo: 0.11, lift: 0.22 }, hit: 'soft' },
   gravity: { drone: [32.7, 49, 65.6, 98.4], gain: 0.2, cut: 210, noise: { f: 90, q: 0.6, g: 0.22, lfo: 0.06 }, hit: 'fall' },
   flock: { drone: [110, 164.8], gain: 0.028, cut: 500, noise: { f: 900, q: 0.5, g: 0.035, lfo: 0.13, lift: 0.22, flutter: 13 }, pluck: { every: 1.1, notes: [2600, 3100, 3500, 4200], g: 0.012, kind: 'chirp' } },

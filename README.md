@@ -1,6 +1,6 @@
 # Phenomena
 
-Twelve worlds, simulated live in the browser: northern lights over a mountain lake, a planet from orbit, colliding galaxies, a flight through clouds, veils of smoke, a black hole, a starling flock, paper marbling, light in a room, the open sea, a city grown by slime mould and a diamond splitting a beam of light. Everything is drawn from equations at run time, with no libraries, video or build step: just HTML, CSS, JavaScript modules and WebGL 2.
+Twelve worlds, simulated live in the browser: northern lights over a mountain lake, the real Earth from orbit, colliding galaxies, a flight through clouds, veils of smoke, a black hole, a starling flock, paper marbling, light in a room, the open sea, a city grown by slime mould and a diamond splitting a beam of light. Everything is computed at run time, with no libraries, video or build step: just HTML, CSS, JavaScript modules and WebGL 2. Only Earth uses pictures: NASA satellite maps of the ground, the city lights, the terrain and one day of clouds.
 
 ## Publish
 
@@ -17,11 +17,11 @@ python3 -m http.server 8000
 | Piece | What is computed |
 | --- | --- |
 | Aurora | Folded curtains of light marched between 100 and 235 km up, relighting mountains that were ray-traced once, and mirrored in moving water |
-| Planet | Continents, erosion, weather and cities computed once as maps up to 4096 px wide, then lit through a scattering atmosphere every frame |
+| Earth | NASA maps up to 8192 px wide, lit through a physical atmosphere (single and multiple scattering), with cloud decks that shade the ground, sea glare, relief from real elevations, moonlight and aurora around the magnetic poles |
 | Galaxy | Up to a million bodies on density-wave orbits, each pulled by two galaxies that meet and merge (restricted N-body): old disk, young arms, nurseries, and dust that dims and reddens what is behind it |
 | Cloud | Ray-marched volumetric clouds with self-shadowing and light shafts, rebuilt over time from a few pixels per block |
 | Smoke | Thin sheets of up to 1.5 million points carried by a 3-D flow and a 2-D fluid solver you can push; their crowding alone sets the brightness, so folds glow |
-| Gravity | Photon paths through Schwarzschild spacetime, per pixel, with Doppler beaming and redshift on the disk |
+| Gravity | Photon paths through Schwarzschild spacetime, per pixel, with Doppler beaming and redshift on a flared disk, in front of a painted Milky Way that is lensed star by star |
 | Flock | Up to 40,000 birds, coupled through a 32³ grid that is rebuilt every frame |
 | Ink | Exact area-preserving marbling with raised gold leaf, solved backwards from the list of drops, combs and whirlpools |
 | Light | 2-D global illumination with radiance cascades, including bounced light |
@@ -44,5 +44,9 @@ node tests/smoke.cjs
 Opens every piece on a desktop and a phone profile, uses real input, and fails on console errors, GL errors, missing files or a blank canvas. Needs Playwright.
 
 After changing how a piece looks, redraw its still with `node tests/stills.cjs <id>`.
+
+## Credits
+
+The maps in `earth/` were made from NASA imagery, which is in the public domain: Blue Marble Next Generation (July 2004) and its elevation map, Black Marble (2016), VIIRS images from Suomi NPP and NOAA-20 of 12 September 2018 for the clouds, and the LROC map for the Moon. We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 
 The typeface is Anybody, under the SIL Open Font License (`fonts/OFL.txt`).

@@ -11,7 +11,7 @@ const server = http.createServer((q, r) => {
   let f = path.join(root, p.slice(10)); if (f.endsWith('/')) f += 'index.html';
   fs.readFile(f, (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': types[path.extname(f)] || 'text/plain' }); r.end(d); });
 });
-const ids = ['index', 'aurora', 'planet', 'galaxy', 'cloud', 'smoke', 'gravity', 'flock', 'ink', 'light', 'sea', 'growth', 'diamond'];
+const ids = ['index', 'aurora', 'earth', 'galaxy', 'cloud', 'smoke', 'gravity', 'flock', 'ink', 'light', 'sea', 'growth', 'diamond'];
 const devices = {
   desktop: { viewport: { width: 640, height: 360 } },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true },
@@ -38,7 +38,7 @@ const devices = {
       if (id === 'tour') { // keyboard, history, pause, notes, fast switching
         // a name rested on wakes up; clicking another one while it does must win
         await step(12); await page.evaluate(() => window.__app.select('flock'));
-        await page.click('#list a[data-id=planet]', { force: true }); await page.waitForFunction(() => document.querySelector('#name').textContent === 'Planet', null, { timeout: 500, polling: 20 }).catch(() => errs.push('the page waited for the loader'));
+        await page.click('#list a[data-id=earth]', { force: true }); await page.waitForFunction(() => document.querySelector('#name').textContent === 'Earth', null, { timeout: 500, polling: 20 }).catch(() => errs.push('the page waited for the loader'));
         await page.goBack();
         const on = (x) => page.waitForFunction((y) => location.hash === (y ? '#' + y : '') && document.title.startsWith(y ? y[0].toUpperCase() + y.slice(1) : 'Phenomena') && !document.querySelector('#veil').classList.contains('on') && (!y || window.__app.live === y), x, { timeout: 30000 });
         await page.click('#list a[data-id=sea]', { force: true }); await on('sea'); await step(2);
