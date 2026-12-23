@@ -1,6 +1,6 @@
 # Phenomena
 
-Twelve phenomena, simulated live in the browser: colliding galaxies, a flight through clouds, glowing jellyfish, an endless fractal, coloured smoke, a black hole, a starling flock, paper marbling, light in a room, the open sea, slime mould and a diamond. Everything is drawn from equations at run time. There are no images, videos, libraries or build step, just HTML, CSS, JavaScript modules and WebGL 2.
+Twelve worlds, simulated live in the browser: northern lights over a mountain lake, a planet from orbit, colliding galaxies, a flight through clouds, veils of smoke, a black hole, a starling flock, paper marbling, light in a room, the open sea, a city grown by slime mould and a diamond splitting a beam of light. Everything is drawn from equations at run time, with no libraries, video or build step: just HTML, CSS, JavaScript modules and WebGL 2.
 
 ## Publish
 
@@ -16,22 +16,24 @@ python3 -m http.server 8000
 
 | Piece | What is computed |
 | --- | --- |
-| Galaxy | Up to 384,000 stars, each pulled by two galaxies that orbit and merge (restricted N-body) |
-| Cloud | Ray-marched volumetric clouds with self-shadowing, rebuilt over time from a small moving frame |
-| Abyss | Procedural jellyfish driven by one muscle wave, in up to 57,600 plankton that glow when disturbed |
-| Infinity | A distance-field fractal, with flight speed tied to the nearest surface |
-| Smoke | A 2-D fluid solver carrying dye, lit and shadowed by one lamp |
+| Aurora | Folded curtains of light marched between 100 and 235 km up, relighting mountains that were ray-traced once, and mirrored in moving water |
+| Planet | Continents, erosion, weather and cities computed once as maps up to 4096 px wide, then lit through a scattering atmosphere every frame |
+| Galaxy | Up to a million bodies on density-wave orbits, each pulled by two galaxies that meet and merge (restricted N-body): old disk, young arms, nurseries, and dust that dims and reddens what is behind it |
+| Cloud | Ray-marched volumetric clouds with self-shadowing and light shafts, rebuilt over time from a few pixels per block |
+| Smoke | Thin sheets of up to 1.5 million points carried by a 3-D flow and a 2-D fluid solver you can push; their crowding alone sets the brightness, so folds glow |
 | Gravity | Photon paths through Schwarzschild spacetime, per pixel, with Doppler beaming and redshift on the disk |
 | Flock | Up to 40,000 birds, coupled through a 32³ grid that is rebuilt every frame |
-| Ink | Exact area-preserving marbling, solved backwards from the list of drops and strokes |
+| Ink | Exact area-preserving marbling with raised gold leaf, solved backwards from the list of drops, combs and whirlpools |
 | Light | 2-D global illumination with radiance cascades, including bounced light |
 | Sea | Inverse FFT ocean, two patch sizes, foam where the surface folds |
-| Growth | Physarum agents, up to 590,000 |
-| Diamond | Ray-traced refraction and dispersion, with photon-mapped caustics on the table |
+| Growth | Physarum agents, up to 1.5 million, on ground without edges, seen from a slow night flight |
+| Diamond | Ray-traced refraction and dispersion; photons from one thin beam are traced through the stone and drawn both in the haze and where they land |
+
+The index shows a still of each piece from `stills/` until the live one behind the names is ready.
 
 ## Performance
 
-`js/main.js` picks one of three detail tiers from the device, then watches real frame times. It lowers resolution first and simulation size second. Add `?q=0`, `?q=1` or `?q=2` to the address to force a tier.
+`js/screen.js` times the graphics chip for a few milliseconds at the start. From that, `js/main.js` picks one of three detail tiers and how many pixels to draw, then keeps watching real frame times: it lowers resolution first and simulation size second. Pieces draw at their own size and are enlarged with an edge-aware sharpening filter, or drawn larger and reduced where there is power to spare. Add `?q=0`, `?q=1` or `?q=2` to the address to force a tier.
 
 ## Test
 
@@ -39,6 +41,8 @@ python3 -m http.server 8000
 node tests/smoke.cjs
 ```
 
-Opens every piece on a desktop and a phone profile, uses real input, and fails on console errors, GL errors or a blank canvas. Needs Playwright.
+Opens every piece on a desktop and a phone profile, uses real input, and fails on console errors, GL errors, missing files or a blank canvas. Needs Playwright.
+
+After changing how a piece looks, redraw its still with `node tests/stills.cjs <id>`.
 
 The typeface is Anybody, under the SIL Open Font License (`fonts/OFL.txt`).

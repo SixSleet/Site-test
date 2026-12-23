@@ -1,68 +1,95 @@
 import { GL, Env, clamp } from './gl.js';
 import { Input } from './input.js';
 import { pieces } from './catalog.js';
-import { Grains } from './grains.js';
+import { Wall } from './wall.js';
 import { Sound } from './sound.js';
+import { Screen, measure } from './screen.js';
 
 const $ = (s) => document.querySelector(s);
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams(location.search), stepping = params.has('step');
 const root = document.documentElement, canvas = $('#stage'), veil = $('#veil');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const find = (id) => pieces.find((p) => p.id === id);
 
-let G, input, env, piece, sound = new Sound();
-let current = null;      // id of the open piece, null on the index
-let selected = pieces[0].id, auto = true, autoAt = 0;
-let t = 0, last = 0, paused = false, token = 0, shot = null, raf = 0;
-let css = { w: 0, h: 0 };
+let G, input, env, piece, wall, lens, sound = new Sound();
+let current;             // id of the open piece, null on the index, undefined before the first page
+let selected = pieces[0].id, auto = true, dwell = 0;
+let live = null;         // id of the piece that is running; on the index it runs behind the names
+let wanted = null, loading = null, token = 0;
+const failed = new Set();
+let t = 0, last = 0, paused = false, shot = null, raf = 0;
+let css = { w: 0, h: 0 }, size = { w: 2, h: 2 };
 
 /* ---------- quality ---------- */
 const coarse = matchMedia('(pointer: coarse)').matches;
 function firstTier() {
-  if (params.has('q')) return clamp(+params.get('q') || 0, 0, 2);
-  const saved = sessionStorage.getItem('tier');
-  if (saved !== null) return +saved;
   const r = G.renderer.toLowerCase();
   if (/swiftshader|llvmpipe|software/.test(r)) return 0;
   if (coarse && Math.min(screen.width, screen.height) < 1100) return /adreno.*[ (][3-5]\d\d\b|mali-[t4]|mali-g[357]\d\b|powervr/.test(r) ? 0 : 1;
   if (/intel/.test(r) && !/arc/.test(r)) return 1;
   return 2;
 }
+async function rate() {
+  if (params.has('q')) { gov.tier = clamp(+params.get('q') || 0, 0, 2); return; }
+  const saved = sessionStorage.getItem('speed');
+  gov.tier = firstTier();
+  if (!saved && /swiftshader|llvmpipe|software/i.test(G.renderer)) return;
+  const [tf, tier] = saved ? saved.split(',').map(Number) : [await measure(G)];
+  if (tf > 0) gov.tier = tier ?? (tf < 0.12 ? 0 : tf < 1 || coarse ? 1 : 2);
+  gov.speed = tf; gov.keep();
+}
 // Watches real frame times. Lowers resolution first, then detail; notices when
 // the display itself is capped (battery saver) and stops fighting it.
 const gov = {
-  tier: 1, scale: 1, sum: 0, n: 0, warm: 0, fails: 0, before: 0, locked: false, since: 0, worst: 0,
-  reset(keep) { this.sum = this.n = this.worst = this.fails = this.before = this.since = 0; this.warm = 45; this.locked = false; if (!keep) this.scale = 1; },
+  tier: 1, boost: 1, speed: 0, scale: 1, known: {}, sum: 0, n: 0, warm: 0, fails: 0, before: 0, locked: false, since: 0, worst: 0,
+  // Pieces differ widely in cost (teraflops for 60 frames a second at normal size, by tier, in
+  // the catalogue). Each gets the pixels that leave this chip some room to spare.
+  fit(id) {
+    if (params.has('b') || !this.speed || !this.tier) return clamp(+params.get('b') || 1, 0.5, 4);
+    return clamp(this.speed * 0.6 / find(id).cost[this.tier - 1], 0.5, this.tier === 2 ? 3.5 : 2.4);
+  },
+  // a piece seen before starts where it settled; a new one starts where the others did
+  begin(id) {
+    this.sum = this.n = this.worst = this.fails = this.before = this.since = 0; this.warm = 30; this.locked = this.raised = false; this.boost = this.fit(id);
+    const all = Object.values(this.known); this.scale = this.known[id] ?? (all.length ? all.reduce((a, b) => a + b) / all.length : 1);
+  },
+  keep() { sessionStorage.setItem('speed', this.speed + ',' + this.tier); },
+  lower() { this.tier--; this.speed *= 0.6; this.known = {}; this.keep(); reload(); },
   tick(ms) {
-    if (params.has('q') || this.locked || document.hidden || ms > 900) return;
+    if (params.has('q') || this.locked || document.hidden || ms > 900 || live !== selected || wall.alpha > 0) return;
     if (this.warm > 0) { this.warm -= Math.max(1, ms / 20); return; } // counted in frames, or in time when frames are slow
     this.sum += ms; this.n++; this.since += ms; this.worst = Math.max(this.worst, ms);
-    if (this.n < 40 && !(this.n > 5 && this.sum - this.worst > 900)) return;
+    if (this.n < 30 && !(this.n > 5 && this.sum - this.worst > 900)) return;
     const avg = (this.sum - this.worst) / (this.n - 1); this.sum = this.n = this.worst = 0; // one hitch does not count
     if (avg > 21.5) {
       if (this.before && avg > this.before * 0.92) {
         if (++this.fails >= 2) {
           if (Math.abs(avg - 33.4) < 1.2 && Math.abs(this.before - 33.4) < 1.6) { this.locked = true; this.scale = 1; resize(); return; }
-          if (this.tier > 0) { this.tier--; sessionStorage.setItem('tier', this.tier); reload(); return; }
+          if (this.tier > 0) { this.lower(); return; }
         }
       }
       this.before = avg; this.since = 0;
-      if (this.scale > 0.45) { this.scale = Math.max(0.45, this.scale * clamp(Math.sqrt(16.6 / avg), avg > 45 ? 0.5 : 0.7, 0.92)); this.warm = 10; resize(); }
-      else if (this.tier > 0) { this.tier--; sessionStorage.setItem('tier', this.tier); reload(); }
+      if (this.scale > 0.45) { this.scale = Math.max(0.45, this.scale * clamp(Math.sqrt(16.6 / avg), avg > 45 ? 0.5 : 0.7, 0.92)); this.known[live] = this.scale; this.warm = 10; resize(); }
+      else if (this.tier > 0) this.lower();
       else this.locked = true;
     } else if (avg < 17.4 && this.scale < 1 && this.since > 9000 && !this.raised) {
-      this.raised = true; this.scale = Math.min(1, this.scale * 1.15); this.warm = 10; this.before = 0; resize();
+      this.raised = true; this.scale = this.known[live] = Math.min(1, this.scale * 1.15); this.warm = 10; this.before = 0; resize();
     }
   },
 };
 
 function resize() {
+  if (!wall) return;
   css = { w: innerWidth, h: innerHeight };
-  const dpr = Math.min(devicePixelRatio || 1, gov.tier === 2 ? 2 : 2.5);
-  let w = css.w * dpr, h = css.h * dpr;
-  const max = (piece && piece.maxPixels) || 2e6, k = Math.min(1, Math.sqrt(max / (w * h))) * gov.scale;
-  w = Math.max(2, Math.round(w * k)); h = Math.max(2, Math.round(h * k));
-  if (canvas.width !== w || canvas.height !== h || !piece?.sized) {
-    canvas.width = w; canvas.height = h;
+  // the canvas always matches the screen; what the piece draws may be smaller, or larger to smooth edges
+  const dpr = Math.min(devicePixelRatio || 1, 2.5), full = css.w * dpr * css.h * dpr, o = Math.min(1, Math.sqrt([1.6e6, 4e6, 8.4e6][gov.tier] / full)) * dpr;
+  const W = Math.max(2, Math.round(css.w * o)), H = Math.max(2, Math.round(css.h * o));
+  const max = ((piece && piece.maxPixels) || 2e6) * gov.boost; let k = Math.min(gov.tier === 2 && dpr < 1.6 ? 1.5 : 1, Math.sqrt(max / (W * H))) * gov.scale;
+  if (Math.abs(k - 1) < 0.08) k = 1;
+  const w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k));
+  if (size.w !== w || size.h !== h || canvas.width !== W || canvas.height !== H || (piece && !piece.sized)) {
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    size = { w, h }; lens.size(w, h, W, H); wall.resize(W, H);
     if (piece) { piece.resize(w, h); piece.sized = true; }
     if (raf) draw(0);
   }
@@ -70,16 +97,21 @@ function resize() {
 
 /* ---------- frame ---------- */
 function draw(dt) {
-  if (!piece || !piece.sized) return;
+  if (!wall?.now) return;
   const slow = calm.matches ? 0.4 : 1;
   t += dt * slow;
-  piece.frame({ t, dt: dt * slow, w: canvas.width, h: canvas.height, input, css, sound, calm: calm.matches });
+  const open = !!piece?.sized && live === selected;
+  if (piece?.sized && (open || wall.alpha < 1)) piece.frame({ t, dt: dt * slow, w: size.w, h: size.h, input, css, sound, calm: calm.matches });
+  wall.frame({ t, dt: dt * slow, w: size.w, h: size.h, input, open });
+  lens.show();
   if (shot) { const f = shot; shot = null; canvas.toBlob(f, 'image/png'); }
 }
 function step(dt) {
-  if (!current && piece) {
-    autoAt += dt;
-    if (auto && autoAt > 5.5 && !calm.matches) select(pieces[(pieces.findIndex((p) => p.id === selected) + 1) % pieces.length].id, true);
+  if (current === null) {
+    dwell += dt;
+    // rest on a name and the world behind it wakes up
+    if (live !== selected && !loading && gov.tier > 0 && !failed.has(selected) && dwell > (live ? 0.9 : 0.3)) want(selected);
+    if (auto && !loading && !calm.matches && dwell > (gov.tier ? 14 : 7)) select(pieces[(pieces.findIndex((p) => p.id === selected) + 1) % pieces.length].id, true);
   }
   draw(dt);
   sound.tick(dt, input);
@@ -101,39 +133,61 @@ function paint(p) {
   $('meta[name=theme-color]').content = p.ground;
 }
 function select(id, byItself) {
-  selected = id; autoAt = 0; if (!byItself) auto = false;
-  const p = pieces.find((x) => x.id === id);
+  const p = find(id);
+  if (id !== selected || byItself) dwell = 0;
+  selected = id; if (!byItself) auto = false;
+  if (loading && loading !== id) { token++; wanted = null; } // stop waking something nobody asked for
   paint(p);
   document.querySelectorAll('#list a').forEach((a) => a.classList.toggle('on', a.dataset.id === id));
   $('#line').textContent = p.line;
-  if (piece instanceof Grains) piece.show(id);
+  wall.show(id, [1, 3, 5].map((i) => parseInt(p.ink.slice(i, i + 2), 16) / 255));
 }
+
+/* One loader runs at a time. It gives up as soon as something else is wanted and
+   always ends on the last thing asked for. The still covers the change. */
+async function want(id) {
+  wanted = id; if (loading && loading !== id) token++;
+  if (loading) return;
+  veil.classList.add('on');
+  while (wanted && live !== wanted) {
+    loading = wanted; const ok = await load(loading), was = loading; loading = null;
+    if (!ok && wanted === was) break;
+  }
+  wanted = null; veil.classList.remove('on');
+}
+function drop() { if (piece) env.dispose(); piece = null; live = null; }
+const breath = () => new Promise((r) => (stepping || document.hidden ? setTimeout(r) : requestAnimationFrame(r)));
 async function load(id) {
-  const mine = ++token;
-  if (piece) { env.dispose(); piece = null; }
-  const e = new Env(G, { tier: gov.tier, calm: calm.matches });
+  const mine = ++token, gone = () => mine !== token;
+  if (piece) { // the still goes up before the old piece comes down
+    if (live === selected) live = null;
+    if (stepping) wall.alpha = 1; else await wait(400);
+    if (gone()) return false;
+  }
+  drop(); wall.alpha = 1;
+  gov.begin(id);
+  const e = new Env(G, { tier: gov.tier, boost: gov.boost, calm: calm.matches });
+  let next;
   try {
-    let next;
-    if (id) { const mod = await import(`./pieces/${id}.js`); if (mine !== token) return false; next = new mod.default(e); }
-    else next = new Grains(e, pieces);
-    await e.ready();
-    if (mine !== token) { e.dispose(); return false; }
-    env = e; piece = next; piece.sized = false;
-    input.reset(); gov.reset();
-    if (!id) piece.show(selected);
-    resize();
-    piece.start?.();
-    draw(1 / 60);
+    const mod = await import(`./pieces/${id}.js`); if (gone()) return false;
+    next = new mod.default(e); await e.ready(); if (gone()) return false;
+    env = e; piece = next; piece.sized = false; resize();
+    // long preparations hand control back between slices, so the still keeps moving
+    const job = piece.start?.();
+    if (job?.next) while (!job.next().done) { await breath(); if (gone()) return false; }
+    input.reset(); failed.delete(id);
+    live = id; draw(1 / 60); sound.scene(id);
     return true;
   } catch (err) {
-    e.dispose();
-    if (mine === token && !G.gl.isContextLost()) { console.error(err); fail(id); }
+    if (!gone() && !G.gl.isContextLost()) { console.error(err); failed.add(id); if (current) fail(id); }
     return false;
+  } finally {
+    if (live !== id || piece !== next) { if (piece === next) drop(); else e.dispose(); }
   }
 }
-const reload = () => load(current);
+// after a change of quality
+function reload() { live = null; if (current || gov.tier > 0) want(current ?? selected); else { drop(); wall.alpha = 1; } }
 
-let chain = Promise.resolve();
 // neighbours follow the address at once, so pressing next twice moves two
 function neighbours() {
   const i = pieces.findIndex((x) => x.id === location.hash.slice(1)), n = pieces.length;
@@ -145,30 +199,20 @@ function neighbours() {
 }
 function go() {
   neighbours();
-  // read the address when our turn comes, so quick taps skip straight to the last
-  chain = chain.then(() => open(pieces.find((x) => x.id === location.hash.slice(1))?.id ?? null)).catch((e) => console.error(e));
-}
-async function open(id) {
-  if (id === current && piece) return;
-  const p = pieces.find((x) => x.id === id);
-  const from = piece;
-  $('#fail').hidden = true;
-  if (p) { select(id); }
-  if (from instanceof Grains && p) { from.burst = 1; await wait(260); }
-  veil.classList.add('on'); await wait(420);
+  const p = find(location.hash.slice(1)), id = p?.id ?? null;
+  if (id === current) return;
   current = id; paused = false; syncPause();
+  $('#fail').hidden = true; document.body.classList.remove('quiet', 'failed');
   $('#about').hidden = true; $('#more').setAttribute('aria-expanded', 'false');
+  if (p) { $('#name').textContent = p.name; $('#hint').textContent = p.hint; $('#note').textContent = p.note; }
   $('#index').hidden = !!p; $('#piece').hidden = !p;
-  document.body.classList.remove('quiet');
   document.title = p ? `${p.name} · Phenomena` : 'Phenomena';
-  if (p) {
-    $('#name').textContent = p.name; $('#hint').textContent = p.hint; $('#note').textContent = p.note;
-  } else { auto = true; select(selected, true); }
   root.classList.toggle('solid', !!p?.solid);
-  if (await load(id)) sound.scene(id);
-  veil.classList.remove('on');
+  input.reset();
+  if (p) { select(id); want(id); } else { auto = true; select(selected, true); }
 }
 function fail(id) {
+  document.body.classList.add('failed');
   $('#fail').hidden = false;
   $('#fail p').textContent = id
     ? 'This one could not start on your graphics chip. The others may still work.'
@@ -199,7 +243,6 @@ function wire() {
     a.addEventListener('focus', () => { if (a.matches(':focus-visible')) select(p.id); });
     li.append(a); list.append(li);
   }
-  addEventListener('hashchange', go);
   // hashchange arrives late, so quick presses must not wait for it
   for (const b of [$('#prev'), $('#next')]) b.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); location.hash = b.hash; neighbours(); });
   addEventListener('resize', () => { clearTimeout(wire.r); wire.r = setTimeout(resize, 120); });
@@ -220,25 +263,29 @@ function wire() {
       select(pieces[j].id); list.children[j].firstChild.focus();
     }
   });
-  document.addEventListener('visibilitychange', () => { last = performance.now(); gov.warm = 45; sound.hush(document.hidden || paused); });
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); token++; piece = null; });
-  canvas.addEventListener('webglcontextrestored', () => { G = new GL(canvas); load(current); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); gov.warm = 30; sound.hush(document.hidden || paused); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); token++; wanted = null; piece = null; live = null; });
+  canvas.addEventListener('webglcontextrestored', async () => { G = new GL(canvas); await prepare(); reload(); });
 }
 
 /* ---------- start ---------- */
+async function prepare() {
+  lens = new Screen(G); wall = new Wall(G);
+  await Promise.all([lens.env.ready(), wall.env.ready()]); resize();
+  await Promise.race([wall.show(find(location.hash.slice(1))?.id ?? selected), new Promise((r) => setTimeout(r, 4000))]);
+}
 wire();
 try {
   G = new GL(canvas);
-  gov.tier = firstTier();
   input = new Input(canvas);
-  // On the index the text sits above the canvas; let the dust feel the pointer through it.
+  // On the index the names sit above the canvas; let the picture feel the pointer through them.
   $('#index').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { input.x = e.clientX / innerWidth; input.y = 1 - e.clientY / innerHeight; input.present = true; } });
-  go();
-  chain.then(() => {
-    document.body.classList.add('ready');
-    if (params.has('step')) {
+  rate().then(prepare).then(() => {
+    addEventListener('hashchange', go); go();
+    document.body.classList.add('ready'); wall.gather(pieces.map((p) => p.id));
+    if (stepping) {
       window.__step = (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); G.gl.finish(); };
-      window.__app = { get piece() { return piece; }, get input() { return input; }, gl: G.gl, gov, select };
+      window.__app = { get piece() { return piece; }, get input() { return input; }, gl: G.gl, gov, select, get wall() { return wall; }, get live() { return live; }, get selected() { return selected; }, get size() { return size; } };
     } else { last = performance.now(); raf = requestAnimationFrame(loop); }
-  });
+  }).catch((err) => { console.error(err); fail(null); });
 } catch (err) { console.error(err); fail(null); }

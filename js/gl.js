@@ -6,10 +6,13 @@ void main(){ vec2 p=vec2(gl_VertexID==1?3.:-1., gl_VertexID==2?3.:-1.); gl_Posit
 
 export const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
+/* for pictures that feed on their own last frame: one bad pixel would stay, and spread */
+vec4 sane(vec4 c,float m){ c=clamp(c,-m,m); return any(isnan(c))||any(isinf(c))?vec4(0.):c; }
 `;
 
 export const COMMON = `
 float hash11(float p){ p=fract(p*.1031); p*=p+33.33; p*=p+p; return fract(p); }
+float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 hash22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
 vec3 hash32(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
@@ -17,6 +20,11 @@ vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
 vec3 toSRGB(vec3 c){ c=max(c,0.); return mix(12.92*c,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)); }
 vec3 dither(vec3 c,vec2 f){ return c+(hash12(f)+hash12(f+17.3)-1.)/255.; }
 `;
+
+// Night sky with a galactic band. Needs uNoise; px is the size of a pixel in radians.
+export const STARS = `
+vec3 stars(vec3 d,float px){ vec3 a=abs(d); vec2 g=a.x>a.y&&a.x>a.z?d.yz/a.x:a.y>a.z?d.xz/a.y+5.:d.xy/a.z+11.; vec3 c=vec3(0.); for(int l=0;l<3;l++){ float N=l==0?26.:l==1?70.:150.; vec2 q=g*N; vec3 h=hash32(floor(q)+float(l)*71.); vec2 f=fract(q)-.2-.6*h.xy; float w=max(px*N*.85,.016); c+=1.35*sqrt(.016/w)*pow(h.z,l==0?80.:l==1?120.:64.)*(l==0?3.2:l==1?1.1:.5)*exp(-dot(f,f)/(w*w))*mix(vec3(1.,.72,.52),vec3(.62,.78,1.25),h.x); }
+  vec3 ax=normalize(vec3(.35,.8,-.48)); float b=dot(d,ax); vec4 n=texture(uNoise,d.xz*.55+d.y*.2),m=texture(uNoise,d.zy*1.7+n.rg*.18); float band=exp(-b*b*13.),dust=smoothstep(.30,.72,m.g*.6+n.b*.5)*exp(-b*b*70.); c*=1.+band*1.2; c+=(vec3(.050,.050,.075)*band*(.3+n.r*n.r*1.7)+vec3(.085,.052,.050)*exp(-b*b*42.)*m.r)*(1.-dust*.85); return c; }`;
 
 const COMPLETION = 0x91B1;
 
@@ -189,8 +197,8 @@ export class Env {
       this.gl.deleteTexture(t); this.textures.delete(t);
     }
   }
-  bind(t) {
-    const gl = this.gl;
+  bind(t) { // null means the screen, which may itself be a smaller picture to be enlarged
+    const gl = this.gl; t = t || this.G.screen;
     gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fbo : null);
     t ? gl.viewport(0, 0, t.w, t.h) : gl.viewport(0, 0, this.G.canvas.width, this.G.canvas.height);
   }

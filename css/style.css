@@ -1,8 +1,8 @@
 @font-face { font-family: Anybody; src: url(../fonts/anybody.woff2) format("woff2"); font-weight: 100 900; font-stretch: 50% 150%; font-display: swap; }
-@property --ground { syntax: "<color>"; inherits: true; initial-value: #17164a; }
-@property --ink { syntax: "<color>"; inherits: true; initial-value: #dfe0ff; }
+@property --ground { syntax: "<color>"; inherits: true; initial-value: #06332f; }
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #d2ffe9; }
 
-:root { --ground: #17164a; --ink: #dfe0ff; --pad: clamp(1.1rem, 2.6vw, 2.5rem); transition: --ground .9s, --ink .6s; }
+:root { --ground: #06332f; --ink: #d2ffe9; --pad: clamp(1.1rem, 2.6vw, 2.5rem); transition: --ground .9s, --ink .6s; }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ground); color: var(--ink); }
@@ -12,11 +12,13 @@ a, button { color: inherit; font: inherit; font-stretch: inherit; text-decoratio
 
 #stage, #veil { position: fixed; inset: 0; width: 100%; height: 100%; }
 #stage { touch-action: none; cursor: crosshair; }
-#veil { background: var(--ground); opacity: 0; pointer-events: none; transition: opacity 1.1s ease; }
-#veil.on { opacity: 1; transition: opacity .4s ease; }
+#veil { background: var(--ground); pointer-events: none; transition: opacity 1.2s ease; }
+.ready #veil { opacity: 0; }
 
 /* index */
-#index { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; pointer-events: none;
+#index { text-shadow: 0 0 1.1em rgb(0 0 0 / .5);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ground) 66%, transparent), color-mix(in srgb, var(--ground) 26%, transparent) 26%, transparent 52%), linear-gradient(0deg, color-mix(in srgb, var(--ground) 62%, transparent), transparent 20%), linear-gradient(180deg, color-mix(in srgb, var(--ground) 45%, transparent), transparent 18%);
+  position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr auto; pointer-events: none;
   padding: calc(var(--pad) + env(safe-area-inset-top)) calc(var(--pad) + env(safe-area-inset-right)) calc(var(--pad) + env(safe-area-inset-bottom)) calc(var(--pad) + env(safe-area-inset-left)); }
 #index a, #index button { pointer-events: auto; }
 #index header { display: flex; gap: 2rem; align-items: baseline; }
@@ -52,6 +54,10 @@ h2 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1; font-weight: 900; font
 
 #fail { position: fixed; inset: auto var(--pad) var(--pad); max-width: 44ch; font-size: 1.15rem; }
 #fail a { text-decoration: underline; }
+.failed .caption, .failed .right { visibility: hidden; }
+
+@starting-style { #index, #piece { opacity: 0; } }
+#index { transition: opacity .9s; }
 
 @media (max-width: 700px), (max-aspect-ratio: 95/100) {
   #index header { flex-direction: column; gap: .3rem; }
@@ -75,6 +81,3 @@ h2 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1; font-weight: 900; font
 .solid #hint { margin-top: 0; padding: .55rem .8rem .1rem; }
 .solid #more { padding: 0 .8rem; }
 .solid .top > a, .solid .right { padding-inline: .8rem; }
-
-/* while a piece compiles, its title waits on the plain ground colour */
-#veil.on ~ #piece { color: var(--ink); text-shadow: none; }

@@ -23,7 +23,7 @@ vec3 lampAt(vec2 p,float e,out float cov){ vec3 c=vec3(0.); cov=0.; for(int i=0;
 export default class Light {
   constructor(env) {
     this.env = env; this.maxPixels = [0.7e6, 1.4e6, 3.4e6][env.tier];
-    this.area = [0.07e6, 0.15e6, 0.42e6][env.tier];
+    this.area = [0.07e6, 0.15e6 * clamp(env.boost, 1, 1.7), 0.42e6 * clamp(env.boost, 1, 1.7)][env.tier];
     const steps = [10, 14, 22][env.tier];
     this.paint = env.program(HEAD + `uniform sampler2D uT; uniform vec2 uR; uniform float uAsp,uKeep; uniform vec4 uS; uniform vec4 uC; out vec4 o;
       void main(){ vec2 u=gl_FragCoord.xy/uR; vec4 c=texelFetch(uT,ivec2(gl_FragCoord.xy),0); c.rgb*=uKeep; c.a=c.a*uKeep; if(max(c.r,max(c.g,c.b))<.03)c=vec4(0.);
@@ -44,19 +44,19 @@ export default class Light {
             t+=max(e*.94,.6); if(t>t1)break; }
           if(vis>0.&&uI<uTop){ float s2=sp*2.; vec2 t2=uR/s2; vec2 tl=vec2(mod(id,s2),floor(id/s2)); vec2 pos=clamp(org/s2,vec2(.5),t2-.5); rad+=textureLod(uUp,(tl*t2+pos)/uR,0.).rgb; }
           sum+=rad; float l=dot(rad,vec3(.35,.5,.15)); ls+=l; dir+=d*l; }
-        o=vec4(sum*.25,1.); oD=vec4(dir/(ls+1e-4)*.5+.5,0.,1.); }`);
+        o=vec4(sane(vec4(sum*.25,1.),3e4).rgb,1.); oD=vec4(dir/(ls+1e-4)*.5+.5,0.,1.); }`);
     this.show = env.program(HEAD + COMMON + SCENE + `uniform sampler2D uGI,uDir,uPaint,uNoise; uniform vec2 uR,uQ; out vec4 o;
-      float P(vec2 p){ vec2 q=p*mat2(.8,.6,-.6,.8); return texture(uNoise,p*.9).r*.62+texture(uNoise,q*3.1+.3).g*.12+texture(uNoise,p*9.).b*.028; }
+      float P(vec2 p){ vec2 q=p*mat2(.8,.6,-.6,.8); return texture(uNoise,p*.55).r*.60+texture(uNoise,q*1.9+.3).g*.10+texture(uNoise,p*9.).b*.006; }
       void main(){ vec2 u=gl_FragCoord.xy/uR,p=(u-.5)*vec2(uAsp,1.); float e=.75/uR.y; 
         vec2 px=1./uQ; vec3 gi=texture(uGI,u).rgb*.4+(texture(uGI,u+vec2(px.x,px.y)*.8).rgb+texture(uGI,u-vec2(px.x,px.y)*.8).rgb+texture(uGI,u+vec2(px.x,-px.y)*.8).rgb+texture(uGI,u+vec2(-px.x,px.y)*.8).rgb)*.15;
         vec2 dir=(texture(uDir,u).rg+texture(uDir,u+px).rg+texture(uDir,u-px).rg)/3.*2.-1.;
         // light grazes the plaster: tilt it by the relief
-        vec2 h=vec2(.0022,0.); vec2 g=vec2(P(p+h)-P(p-h),P(p+h.yx)-P(p-h.yx))/.0044; float rel=clamp(1.-dot(g,dir)*.16,.35,1.9);
-        vec3 alb=mix(vec3(.80,.77,.74),vec3(.66,.62,.60),texture(uNoise,p*.8).a); vec3 c=(gi*1.5+vec3(.0035,.0045,.009))*alb*rel;
-        float w=walls(p); float m=smoothstep(e,-e,w); float rim=smoothstep(-.0045,0.,w); vec3 top=vec3(.010,.009,.013)+gi*.10*rim; c=mix(c,top,m);
+        vec2 h=vec2(.0022,0.); vec2 g=vec2(P(p+h)-P(p-h),P(p+h.yx)-P(p-h.yx))/.0044; float rel=clamp(1.-dot(g,dir)*.15,.5,1.6);
+        vec3 alb=mix(vec3(.80,.77,.74),vec3(.66,.62,.60),texture(uNoise,p*.8).a); gi=max(mix(vec3(dot(gi,vec3(.3,.55,.15))),gi,1.22),0.); vec3 c=(gi*1.55+vec3(.0025,.0035,.008))*alb*rel;
+        float w=walls(p); float m=smoothstep(e,-e,w); float rim=smoothstep(-.0045,0.,w); vec2 we=vec2(.0016,0.); vec2 wn=vec2(walls(p+we)-walls(p-we),walls(p+we.yx)-walls(p-we.yx)); wn/=length(wn)+1e-4; float bev=smoothstep(-.0026,-.0014,w); vec3 top=vec3(.006,.0055,.008)+gi*vec3(1.1,.82,.5)*bev*max(dot(wn,dir),0.)*.9; /* brass, bevelled */ c=mix(c,top,m);
         float cov; vec3 l=lampAt(p,e,cov); c=mix(c,l*.55+.5,cov); vec4 k=texture(uPaint,u); float s=max(k.r,max(k.g,k.b)); c=mix(c,k.rgb*1.5+s*.5,smoothstep(.05,.45,k.a)*min(1.,s));
         o=vec4(c,1.); }`);
-    this.final = env.program(HEAD + COMMON + `uniform sampler2D uT,uB; uniform vec2 uR; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy/uR; vec3 c=texture(uT,u).rgb+texture(uB,u).rgb*.018; o=vec4(dither(toSRGB(aces(c*.92)),gl_FragCoord.xy),1.); }`);
+    this.final = env.program(HEAD + COMMON + `uniform sampler2D uT,uB; uniform vec2 uR; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy/uR; vec3 c=texture(uT,u).rgb+texture(uB,u).rgb*.030; o=vec4(dither(toSRGB(aces(c*.92)),gl_FragCoord.xy),1.); }`);
     this.bloom = new Bloom(env, 5);
     this.noise = env.noise(512, 4, 7, 21); this.hue = 0; this.prev = null; this.p = 1;
   }
@@ -105,6 +105,6 @@ export default class Light {
     }
     const c = this.c0; this.c0 = this.c1; this.c1 = c;
     env.pass(this.show, this.hdr, { ...S, uR: [w, h], uQ: R, uGI: this.c0.all[0], uDir: this.c0.all[1], uPaint: this.pt.a.tex, uNoise: this.noise });
-    env.pass(this.final, null, { uT: this.hdr.tex, uB: this.bloom.run(this.hdr), uR: [w, h] });
+    env.pass(this.final, null, { uT: this.hdr.tex, uB: this.bloom.run(this.hdr, 1.6), uR: [w, h] });
   }
 }

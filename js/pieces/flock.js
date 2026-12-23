@@ -44,7 +44,7 @@ vec3 skyc(vec2 p){ vec3 c=dusk(p); float y=max(p.y,0.); float per=1./(y+.17);
   float k=smoothstep(.50,.83,n.r*.66+m.g*.42)*smoothstep(.02,.14,y)*(1.-.35*smoothstep(.5,1.1,y));
   float near=exp(-length(p-uSun)*1.7); vec3 lit=mix(vec3(.93,.44,.42),vec3(1.35,.84,.44),near); vec3 sh=mix(vec3(.40,.28,.46),vec3(.83,.38,.33),near);
   c=mix(c,mix(lit,sh,smoothstep(.55,.95,m.r*.5+n.g*.55+k*.15)),k*.82);
-  float sun=smoothstep(.0385,.0365,length(p-uSun)); c=mix(c,vec3(5.,3.1,1.3),sun*(1.-k*.7)); return c; }`;
+  vec2 sq=(p-uSun)/.0375; float sr=length(sq),sun=smoothstep(1.03,.97,sr); vec3 sc=mix(vec3(5.4,2.7,.80),vec3(8.5,6.0,3.1),sqrt(max(1.-sr*sr,0.)))*(.72+.28*smoothstep(-1.,.8,sq.y)); c=mix(c,sc,sun*(1.-k*.7)); c+=vec3(1.5,.72,.24)*(.10/(sr*sr*.55+.55))*(1.-sun*.6); return c; }`;
 const BACK = HEAD + COMMON + SKY + `
 uniform vec2 uRes; uniform float uHor; out vec4 o;
 float land(float x,float s){ return .008+.030*texture(uNoise,vec2(x*.16+s,.3+s)).r*texture(uNoise,vec2(x*.05+s,.7)).g*2.+.013*texture(uNoise,vec2(x*1.7+s,.1)).b+.004*texture(uNoise,vec2(x*7.,s)).r; }

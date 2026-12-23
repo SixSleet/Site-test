@@ -24,7 +24,7 @@ vec3 sky(vec3 r,float full){ vec3 c=air(r); float e=uSun.y,mu=dot(r,uSun); vec4 
   if(full>.5){ vec2 g=r.xz/(abs(r.y)+.35)*95.; vec3 h=hash32(floor(g)); vec2 f=fract(g)-.2-.6*h.xy; c+=pow(h.z,70.)*exp(-dot(f,f)*42.)*night*1.8*(.75+.25*sin(uT*3.+h.x*50.)); }
   vec3 L=lightCol(); float glow=pow(max(mu,0.),5.);
   vec3 lit=L*(.62+1.3*glow)+c*.75, sh=c*.62+vec3(.02); lit+=vec3(.03,.045,.08)*night; vec3 kc=mix(sh,lit,k.x*k.x);
-  if(full>.5) c+=L*smoothstep(.99962,.99978,mu)*34.*(1.-k.y);
+  if(full>.5) { float sd=clamp(1.-(1.-mu)/(1.-.99968),0.,1.); c+=L*(smoothstep(0.,.12,sd)*(9.+34.*sqrt(sd))+.55*pow(max(mu,0.),1400.)+.16*pow(max(mu,0.),160.))*(1.-k.y); }
   return mix(c,kc,k.y*.8); }
 // after dark a moon takes over as the light
 vec3 moonDir(){ return normalize(vec3(uSun.x,.30,uSun.z)); }
@@ -47,7 +47,7 @@ export default class Sea {
         vec4 x=texelFetch(uA,q,0),y=texelFetch(uB,q,0); a=texelFetch(uA,p,0)+vec4(cm(w,x.xy),cm(w,x.zw)); b=texelFetch(uB,p,0)+vec4(cm(w,y.xy),cm(w,y.zw)); }`);
     this.pack = env.program(HEAD + `uniform sampler2D uA,uB,uOld; uniform float uC,uN,uChop,uDt; layout(location=0) out vec4 d; layout(location=1) out vec4 s;
       void main(){ ivec2 f=ivec2(gl_FragCoord.xy),q=f+ivec2(int(uC*uN),0); vec4 a=texelFetch(uA,q,0),b=texelFetch(uB,q,0); float J=(1.+uChop*b.z)*(1.+uChop*b.w)-uChop*uChop*a.w*a.w;
-        float old=texelFetch(uOld,f,0).w; float n=clamp((.52-J)*1.9,0.,1.4); d=vec4(a.x*uChop,a.z,a.y*uChop,max(old*exp(-uDt*(.35+.5*old)),n)); s=vec4(b.x,b.y,b.z*uChop,b.w*uChop); }`);
+        float old=sane(texelFetch(uOld,f,0),9.).w; float n=clamp((.52-J)*1.9,0.,1.4); d=vec4(a.x*uChop,a.z,a.y*uChop,max(old*exp(-uDt*(.35+.5*old)),n)); s=vec4(b.x,b.y,b.z*uChop,b.w*uChop); }`);
     this.mesh = env.program(HEAD + COMMON + SKYGL + `
       in vec2 vP; in vec3 vW; uniform sampler2D uS0,uS1,uD0,uD1; uniform vec2 uL; uniform vec3 uCam; uniform float uWind; out vec4 o;
       void main(){ vec3 V=uCam-vW; float D=length(V); V/=D; vec4 a=texture(uS0,vP/uL.x),b=texture(uS1,vP/uL.y); float fade=exp(-D*.0011);
